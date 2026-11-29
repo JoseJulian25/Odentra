@@ -17,13 +17,27 @@
 <PageTitle>@(IsEditing ? "Editar cita 📅" : "Agendar cita 📅") · Odentra</PageTitle>
 
 <div class="appointment-form-page">
-    <div class="page-header">
-        <div>
-            <a class="back-link" href="/cita">← Citas</a>
-            <h1>@(IsEditing ? "Editar cita 📅" : "Agendar cita 📅")</h1>
-            <p>@(IsEditing ? "Actualiza los detalles de la cita." : "Programa una nueva cita para el paciente.")</p>
+    <header class="page-header">
+        <div class="header-bar">
+            <a class="back-link" href="/cita">← Volver a citas</a>
+            <span class="header-chip">Agenda</span>
         </div>
-    </div>
+        <div class="header-main">
+            <span class="header-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+            </span>
+            <div class="header-copy">
+                <span class="page-eyebrow">Programación de citas</span>
+                <h1>@(IsEditing ? "Editar cita 📅" : "Agendar cita 📅")</h1>
+                <p>@(IsEditing ? "Actualiza los detalles de la cita." : "Programa una nueva cita para el paciente.")</p>
+            </div>
+        </div>
+    </header>
 
     @if (loading)
     {
@@ -53,8 +67,8 @@
 
             <section class="form-panel">
                 <div class="section-heading">
-                    <h2>Participantes 👤</h2>
-                    <span>Campos obligatorios marcados en el formulario</span>
+                    <div><span class="section-kicker">01</span><h2>Participantes 👤</h2></div>
+                    <span>Selecciona paciente y odontólogo</span>
                 </div>
                 <div class="form-grid">
                     <div class="field">
@@ -85,7 +99,8 @@
 
             <section class="form-panel">
                 <div class="section-heading">
-                    <h2>Fecha y hora</h2>
+                    <div><span class="section-kicker">02</span><h2>Fecha y hora</h2></div>
+                    <span>Horario de atención de 8:00 a 18:00</span>
                 </div>
                 <div class="form-grid">
                     <div class="field">
@@ -94,7 +109,7 @@
                         <ValidationMessage For="@(() => model.Fecha)" />
                         @if (isPastError)
                         {
-                            <span style="color: #dc2626; font-size: 10px; margin-top: 2px;">La cita no puede tener una fecha u hora pasada.</span>
+                            <span class="field-error-text">La cita no puede tener una fecha u hora pasada.</span>
                         }
                     </div>
 
@@ -124,7 +139,8 @@
 
             <section class="form-panel">
                 <div class="section-heading">
-                    <h2>Detalles</h2>
+                    <div><span class="section-kicker">03</span><h2>Detalles</h2></div>
+                    <span>Motivo principal de la visita</span>
                 </div>
                 <div class="form-grid">
                     <div class="field">
@@ -184,7 +200,8 @@
             {
                 <section class="form-panel">
                     <div class="section-heading">
-                        <h2>Estado</h2>
+                        <div><span class="section-kicker">04</span><h2>Estado</h2></div>
+                        <span>Actualiza el estado de la cita</span>
                     </div>
                     <div class="form-grid">
                         <div class="field">
