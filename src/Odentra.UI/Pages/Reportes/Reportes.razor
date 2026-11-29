@@ -10,9 +10,9 @@
    PÁGINA: Reportes        Ruta: /reportes
 
    ¿Qué hace esta pantalla?
-     Es el centro de análisis de Odentra. A la izquierda está la biblioteca de
-     reportes (citas, pacientes, tratamientos y pagos); a la derecha se configuran
-     los filtros y se muestra un documento con:
+     Es el centro de análisis de Odentra. Arriba se elige el tipo de reporte
+     (citas, pacientes, tratamientos o pagos); debajo se configuran los filtros
+     y se muestra el resultado a ancho completo:
        - Metadatos del reporte (período, filtros aplicados, fecha y registros).
        - Tarjetas KPI con los números principales.
        - Distribución por estado o método de pago.
@@ -20,7 +20,7 @@
      El botón "Exportar PDF" descarga el mismo documento en PDF.
 
    ¿Cómo se lee este archivo?
-     - Markup: encabezado, biblioteca, filtros, documento, KPI, gráfico y tabla.
+     - Markup: encabezado, tipos de reporte, filtros, documento, KPI, gráfico y tabla.
      - @code (al final):
          OnInitializedAsync -> cargar los odontólogos del filtro
          Seleccionar       -> cambiar de reporte y limpiar el resultado
@@ -34,9 +34,8 @@
 <div class="reports-page">
     <header class="page-head">
         <div class="page-head-copy">
-            <span class="eyebrow">Análisis</span>
-            <h1>Centro de reportes</h1>
-            <p>Genera, analiza y exporta la información administrativa y clínica de la clínica.</p>
+            <h1>Reportes</h1>
+            <p>Genera, analiza y exporta la información de la clínica.</p>
         </div>
 
         <div class="page-head-actions">
@@ -71,373 +70,304 @@
         </div>
     }
 
-    <div class="reports-layout">
-        <aside class="catalog" aria-label="Biblioteca de reportes">
-            <div class="catalog-head">
-                <span class="catalog-eyebrow">Biblioteca</span>
-                <h2>Tipos de reporte</h2>
-            </div>
+    <section class="type-grid" aria-label="Tipos de reporte">
+        @foreach (var tipo in Tipos)
+        {
+            <button type="button"
+                    class="type-card @(seleccionado == tipo.Tipo ? "is-active" : "")"
+                    aria-pressed="@(seleccionado == tipo.Tipo ? "true" : "false")"
+                    @onclick="() => Seleccionar(tipo.Tipo)">
+                <span class="type-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="@Icono(tipo.Icono)" />
+                    </svg>
+                </span>
+                <span class="type-title">@tipo.Titulo</span>
+            </button>
+        }
+    </section>
 
-            <div class="catalog-list">
-                @foreach (var tipo in Tipos)
+    @if (seleccionado is not null)
+    {
+        <section class="panel filter-panel" aria-label="Filtros del reporte">
+            <div class="preset-row" role="group" aria-label="Rangos de fecha rápidos">
+                @foreach (var preset in Presets)
                 {
                     <button type="button"
-                            class="catalog-item @(seleccionado == tipo.Tipo ? "is-active" : "")"
-                            aria-pressed="@(seleccionado == tipo.Tipo ? "true" : "false")"
-                            @onclick="() => Seleccionar(tipo.Tipo)">
-                        <span class="catalog-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                 stroke-linecap="round" stroke-linejoin="round">
-                                <path d="@Icono(tipo.Icono)" />
-                            </svg>
-                        </span>
-                        <span class="catalog-copy">
-                            <strong>@tipo.Titulo</strong>
-                            <small>@tipo.Descripcion</small>
-                        </span>
-                        <span class="catalog-arrow" aria-hidden="true">›</span>
+                            class="preset @(EsPresetActivo(preset) ? "is-active" : "")"
+                            @onclick="() => AplicarPreset(preset)">
+                        @preset.Texto
                     </button>
                 }
             </div>
 
-            <div class="catalog-note">
-                <span class="catalog-note-icon" aria-hidden="true">i</span>
-                <p>Los reportes son de solo lectura y se generan al momento con los datos actuales.</p>
-            </div>
-        </aside>
+            <div class="filter-grid">
+                <label class="field">
+                    <span>Fecha desde</span>
+                    <input type="date" @bind="desde" />
+                </label>
 
-        <div class="reports-main">
-            <section class="panel filter-panel" aria-label="Configuración del reporte">
-                <div class="panel-head">
-                    <div>
-                        <h2>Configuración del reporte</h2>
-                        <p>
-                            @(seleccionado is null
-                                ? "Selecciona un reporte de la biblioteca para empezar."
-                                : $"Ajusta el período y los filtros de {TituloSeleccionado.ToLowerInvariant()}.")
-                        </p>
-                    </div>
-                    @if (seleccionado is not null)
-                    {
-                        <span class="report-badge">@TituloSeleccionado</span>
-                    }
-                </div>
+                <label class="field">
+                    <span>Fecha hasta</span>
+                    <input type="date" @bind="hasta" />
+                </label>
 
-                <div class="preset-row" role="group" aria-label="Rangos de fecha rápidos">
-                    @foreach (var preset in Presets)
-                    {
-                        <button type="button"
-                                class="preset @(EsPresetActivo(preset) ? "is-active" : "")"
-                                @onclick="() => AplicarPreset(preset)">
-                            @preset.Texto
-                        </button>
-                    }
-                </div>
-
-                <div class="filter-grid">
-                    <label class="field">
-                        <span>Fecha desde</span>
-                        <input type="date" @bind="desde" />
-                    </label>
-
-                    <label class="field">
-                        <span>Fecha hasta</span>
-                        <input type="date" @bind="hasta" />
-                    </label>
-
-                    @if (MuestraOdontologo)
-                    {
-                        <label class="field">
-                            <span>Odontólogo</span>
-                            <select @bind="odontologoId">
-                                <option value="">Todos</option>
-                                @foreach (var odontologo in odontologos)
-                                {
-                                    <option value="@odontologo.Id">@odontologo.Nombre</option>
-                                }
-                            </select>
-                        </label>
-                    }
-
-                    @if (MuestraEstado)
-                    {
-                        <label class="field">
-                            <span>@EtiquetaEstado</span>
-                            <select @bind="estado">
-                                <option value="">Todos</option>
-                                @foreach (var opcion in EstadosDisponibles)
-                                {
-                                    <option value="@opcion.Valor">@opcion.Texto</option>
-                                }
-                            </select>
-                        </label>
-                    }
-                </div>
-
-                <div class="filter-actions">
-                    <span class="filter-hint">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="9" />
-                            <path d="M12 11v5m0-8h.01" />
-                        </svg>
-                        El PDF exportado incluye estos mismos filtros.
-                    </span>
-
-                    <button type="button" class="btn btn-primary"
-                            @onclick="GenerarAsync"
-                            disabled="@(seleccionado is null || generando)">
-                        @if (generando)
-                        {
-                            <span class="spinner" aria-hidden="true"></span>
-                            <span>Generando...</span>
-                        }
-                        else
-                        {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M3 3v18h18" />
-                                <path d="m7 15 4-4 3 3 5-6" />
-                            </svg>
-                            <span>Generar reporte</span>
-                        }
-                    </button>
-                </div>
-
-                @if (generando)
+                @if (MuestraOdontologo)
                 {
-                    <div class="progress-line" aria-hidden="true"><span></span></div>
+                    <label class="field">
+                        <span>Odontólogo</span>
+                        <select @bind="odontologoId">
+                            <option value="">Todos</option>
+                            @foreach (var odontologo in odontologos)
+                            {
+                                <option value="@odontologo.Id">@odontologo.Nombre</option>
+                            }
+                        </select>
+                    </label>
                 }
-            </section>
 
-            @if (seleccionado is null)
-            {
-                <section class="empty-state">
-                    <span class="empty-illustration" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                             stroke-linecap="round" stroke-linejoin="round">
+                @if (MuestraEstado)
+                {
+                    <label class="field">
+                        <span>@EtiquetaEstado</span>
+                        <select @bind="estado">
+                            <option value="">Todos</option>
+                            @foreach (var opcion in EstadosDisponibles)
+                            {
+                                <option value="@opcion.Valor">@opcion.Texto</option>
+                            }
+                        </select>
+                    </label>
+                }
+            </div>
+
+            <div class="filter-actions">
+                <button type="button" class="btn btn-primary"
+                        @onclick="GenerarAsync"
+                        disabled="@generando">
+                    @if (generando)
+                    {
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span>Generando...</span>
+                    }
+                    else
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M3 3v18h18" />
-                            <path d="M7 15l4-4 3 3 5-6" />
+                            <path d="m7 15 4-4 3 3 5-6" />
                         </svg>
-                    </span>
-                    <strong>Selecciona un tipo de reporte</strong>
-                    <span>Elige una de las tarjetas de la biblioteca para configurar los filtros y generar el análisis.</span>
-                </section>
-            }
-            else if (resultado is null && generando)
+                        <span>Generar reporte</span>
+                    }
+                </button>
+            </div>
+
+            @if (generando)
             {
-                <div class="skeleton-stack" aria-hidden="true">
-                    <div class="skeleton skeleton-document"></div>
-                    <div class="skeleton-kpis">
-                        @for (var i = 0; i < 4; i++)
-                        {
-                            <div class="skeleton skeleton-kpi"></div>
-                        }
-                    </div>
-                    <div class="skeleton skeleton-table"></div>
+                <div class="progress-line" aria-hidden="true"><span></span></div>
+            }
+        </section>
+
+        @if (resultado is null && generando)
+        {
+            <div class="skeleton-stack" aria-hidden="true">
+                <div class="skeleton skeleton-document"></div>
+                <div class="skeleton-kpis">
+                    @for (var i = 0; i < 4; i++)
+                    {
+                        <div class="skeleton skeleton-kpi"></div>
+                    }
                 </div>
-            }
-            else if (resultado is null)
-            {
-                <section class="empty-state">
-                    <span class="empty-illustration" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                             stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="4" y="3" width="16" height="18" rx="2" />
-                            <path d="M8 8h8M8 12h8M8 16h5" />
-                        </svg>
-                    </span>
-                    <strong>Todo listo para generar</strong>
-                    <span>Revisa el período y los filtros, y pulsa "Generar reporte" para ver el análisis.</span>
-                </section>
-            }
-            else
-            {
-                <div class="results-stack">
-                    <section class="document-card">
-                        <div class="document-top">
-                            <div class="document-title">
-                                <span class="document-eyebrow">Reporte generado</span>
-                                <h2>@resultado.Titulo</h2>
-                                <p>@resultado.Descripcion</p>
-                            </div>
-                            <div class="document-stamp">
-                                <span>Generado el</span>
-                                <strong>@resultado.GeneradoEn.ToString("dd/MM/yyyy · HH:mm", Cultura)</strong>
-                                <small>@FormatRegistros(resultado.Filas.Count)</small>
-                            </div>
+                <div class="skeleton skeleton-table"></div>
+            </div>
+        }
+        else if (resultado is null)
+        {
+            <section class="empty-state">
+                <span class="empty-illustration" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="3" width="16" height="18" rx="2" />
+                        <path d="M8 8h8M8 12h8M8 16h5" />
+                    </svg>
+                </span>
+                <strong>Todo listo para generar</strong>
+                <span>Ajusta el período y pulsa "Generar reporte".</span>
+            </section>
+        }
+        else
+        {
+            <div class="results-stack">
+                <section class="document-card">
+                    <div class="document-top">
+                        <h2>@resultado.Titulo</h2>
+                        <div class="document-stamp">
+                            <strong>@resultado.GeneradoEn.ToString("dd/MM/yyyy · HH:mm", Cultura)</strong>
+                            <small>@FormatRegistros(resultado.Filas.Count)</small>
                         </div>
-
-                        <div class="filter-chips">
-                            @foreach (var filtro in resultado.Filtros)
-                            {
-                                <span class="filter-chip">
-                                    <em>@filtro.Etiqueta</em>
-                                    <strong>@filtro.Valor</strong>
-                                </span>
-                            }
-                        </div>
-                    </section>
-
-                    <section class="kpi-grid" aria-label="Resumen del reporte">
-                        @foreach (var tarjeta in resultado.Tarjetas)
-                        {
-                            <article class="kpi-card @tarjeta.Tono">
-                                <span class="kpi-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                         stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="@Icono(tarjeta.Icono)" />
-                                    </svg>
-                                </span>
-                                <div class="kpi-copy">
-                                    <span>@tarjeta.Etiqueta</span>
-                                    <strong>@tarjeta.Valor</strong>
-                                </div>
-                            </article>
-                        }
-                    </section>
-
-                    <div class="insight-grid">
-                        <section class="panel chart-panel">
-                            <div class="panel-head compact">
-                                <div>
-                                    <h2>@resultado.TituloSeries</h2>
-                                    <p>Participación dentro del total filtrado.</p>
-                                </div>
-                                <span class="panel-count">@Categorias(resultado.Series.Count)</span>
-                            </div>
-
-                            @if (resultado.Series.Count == 0)
-                            {
-                                <div class="mini-empty">Sin datos para graficar en este período.</div>
-                            }
-                            else
-                            {
-                                <div class="bar-list">
-                                    @foreach (var serie in resultado.Series)
-                                    {
-                                        <div class="bar-row">
-                                            <span class="bar-label">@serie.Etiqueta</span>
-                                            <div class="bar-track">
-                                                <span class="bar-fill @serie.Tono" style="width:@Porcentaje(serie)%;"></span>
-                                            </div>
-                                            <span class="bar-value">
-                                                @serie.Cantidad
-                                                <small>@Porcentaje(serie)%</small>
-                                            </span>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                        </section>
-
-                        <section class="panel summary-panel">
-                            <div class="panel-head compact">
-                                <div>
-                                    <h2>Resumen del período</h2>
-                                    <p>Datos clave del reporte actual.</p>
-                                </div>
-                            </div>
-
-                            <div class="summary-body">
-                                @if (resultado.TotalValor is not null)
-                                {
-                                    <div class="summary-highlight">
-                                        <span>@resultado.TotalEtiqueta</span>
-                                        <strong>@resultado.TotalValor</strong>
-                                    </div>
-                                }
-
-                                <dl class="summary-list">
-                                    <div>
-                                        <dt>Registros</dt>
-                                        <dd>@resultado.Filas.Count.ToString("N0", Cultura)</dd>
-                                    </div>
-                                    <div>
-                                        <dt>Período</dt>
-                                        <dd>@resultado.Periodo</dd>
-                                    </div>
-                                    @if (SeriePrincipal is not null)
-                                    {
-                                        <div>
-                                            <dt>Categoría principal</dt>
-                                            <dd>@SeriePrincipal.Etiqueta · @Porcentaje(SeriePrincipal)%</dd>
-                                        </div>
-                                    }
-                                </dl>
-                            </div>
-                        </section>
                     </div>
 
-                    <section class="panel table-panel">
-                        <div class="panel-head compact">
-                            <div>
-                                <h2>Detalle de resultados</h2>
-                                <p>Información filtrada del reporte seleccionado.</p>
+                    <div class="filter-chips">
+                        @foreach (var filtro in resultado.Filtros)
+                        {
+                            <span class="filter-chip">
+                                <em>@filtro.Etiqueta</em>
+                                <strong>@filtro.Valor</strong>
+                            </span>
+                        }
+                    </div>
+                </section>
+
+                <section class="kpi-grid" aria-label="Resumen del reporte">
+                    @foreach (var tarjeta in resultado.Tarjetas)
+                    {
+                        <article class="kpi-card @tarjeta.Tono">
+                            <span class="kpi-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                     stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="@Icono(tarjeta.Icono)" />
+                                </svg>
+                            </span>
+                            <div class="kpi-copy">
+                                <span>@tarjeta.Etiqueta</span>
+                                <strong>@tarjeta.Valor</strong>
                             </div>
-                            <span class="panel-count">@FormatRegistros(resultado.Filas.Count)</span>
+                        </article>
+                    }
+                </section>
+
+                <div class="insight-grid">
+                    <section class="panel chart-panel">
+                        <div class="panel-head compact">
+                            <h2>@resultado.TituloSeries</h2>
+                            <span class="panel-count">@Categorias(resultado.Series.Count)</span>
                         </div>
 
-                        @if (resultado.Filas.Count == 0)
+                        @if (resultado.Series.Count == 0)
                         {
-                            <div class="mini-empty table-empty">
-                                <strong>No hay datos para los filtros seleccionados</strong>
-                                <span>Prueba ampliando el rango de fechas o cambiando los filtros.</span>
-                            </div>
+                            <div class="mini-empty">Sin datos para graficar en este período.</div>
                         }
                         else
                         {
-                            <div class="table-wrap">
-                                <table class="data-table">
-                                    <thead>
+                            <div class="bar-list">
+                                @foreach (var serie in resultado.Series)
+                                {
+                                    <div class="bar-row">
+                                        <span class="bar-label">@serie.Etiqueta</span>
+                                        <div class="bar-track">
+                                            <span class="bar-fill @serie.Tono" style="width:@Porcentaje(serie)%;"></span>
+                                        </div>
+                                        <span class="bar-value">
+                                            @serie.Cantidad
+                                            <small>@Porcentaje(serie)%</small>
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </section>
+
+                    <section class="panel summary-panel">
+                        <div class="panel-head compact">
+                            <h2>Resumen del período</h2>
+                        </div>
+
+                        <div class="summary-body">
+                            @if (resultado.TotalValor is not null)
+                            {
+                                <div class="summary-highlight">
+                                    <span>@resultado.TotalEtiqueta</span>
+                                    <strong>@resultado.TotalValor</strong>
+                                </div>
+                            }
+
+                            <dl class="summary-list">
+                                <div>
+                                    <dt>Registros</dt>
+                                    <dd>@resultado.Filas.Count.ToString("N0", Cultura)</dd>
+                                </div>
+                                <div>
+                                    <dt>Período</dt>
+                                    <dd>@resultado.Periodo</dd>
+                                </div>
+                                @if (SeriePrincipal is not null)
+                                {
+                                    <div>
+                                        <dt>Categoría principal</dt>
+                                        <dd>@SeriePrincipal.Etiqueta · @Porcentaje(SeriePrincipal)%</dd>
+                                    </div>
+                                }
+                            </dl>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="panel table-panel">
+                    <div class="panel-head compact">
+                        <h2>Detalle de resultados</h2>
+                        <span class="panel-count">@FormatRegistros(resultado.Filas.Count)</span>
+                    </div>
+
+                    @if (resultado.Filas.Count == 0)
+                    {
+                        <div class="mini-empty table-empty">
+                            <strong>No hay datos para los filtros seleccionados</strong>
+                            <span>Prueba ampliando el rango de fechas o cambiando los filtros.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        @foreach (var columna in resultado.Columnas)
+                                        {
+                                            <th class="@ClaseColumna(columna.Tipo)">@columna.Titulo</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var fila in resultado.Filas)
+                                    {
                                         <tr>
-                                            @foreach (var columna in resultado.Columnas)
+                                            @for (var indice = 0; indice < fila.Celdas.Count; indice++)
                                             {
-                                                <th class="@ClaseColumna(columna.Tipo)">@columna.Titulo</th>
+                                                var celda = fila.Celdas[indice];
+                                                var columna = resultado.Columnas[indice];
+                                                <td class="@ClaseColumna(columna.Tipo)">
+                                                    @if (!string.IsNullOrWhiteSpace(celda.Tono))
+                                                    {
+                                                        <span class="pill @celda.Tono">@celda.Texto</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        @celda.Texto
+                                                    }
+                                                </td>
                                             }
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var fila in resultado.Filas)
-                                        {
-                                            <tr>
-                                                @for (var indice = 0; indice < fila.Celdas.Count; indice++)
-                                                {
-                                                    var celda = fila.Celdas[indice];
-                                                    var columna = resultado.Columnas[indice];
-                                                    <td class="@ClaseColumna(columna.Tipo)">
-                                                        @if (!string.IsNullOrWhiteSpace(celda.Tono))
-                                                        {
-                                                            <span class="pill @celda.Tono">@celda.Texto</span>
-                                                        }
-                                                        else
-                                                        {
-                                                            @celda.Texto
-                                                        }
-                                                    </td>
-                                                }
-                                            </tr>
-                                        }
-                                    </tbody>
-                                    @if (resultado.TotalEtiqueta is not null)
-                                    {
-                                        <tfoot>
-                                            <tr>
-                                                <td colspan="@resultado.Columnas.Count" class="table-total">
-                                                    <span>@resultado.TotalEtiqueta</span>
-                                                    <strong>@resultado.TotalValor</strong>
-                                                </td>
-                                            </tr>
-                                        </tfoot>
                                     }
-                                </table>
-                            </div>
-                        }
-                    </section>
-                </div>
-            }
-        </div>
-    </div>
+                                </tbody>
+                                @if (resultado.TotalEtiqueta is not null)
+                                {
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="@resultado.Columnas.Count" class="table-total">
+                                                <span>@resultado.TotalEtiqueta</span>
+                                                <strong>@resultado.TotalValor</strong>
+                                            </td>
+                                        </tr>
+                                    </tfoot>
+                                }
+                            </table>
+                        </div>
+                    }
+                </section>
+            </div>
+        }
+    }
 </div>
 
 @code {
@@ -445,10 +375,10 @@
 
     private static readonly IReadOnlyList<TipoReporteInfo> Tipos =
     [
-        new(ReporteTipo.Citas, "Reporte de citas", "Citas por período, odontólogo y estado", "calendar"),
-        new(ReporteTipo.Pacientes, "Reporte de pacientes", "Pacientes registrados, activos e inactivos", "users"),
-        new(ReporteTipo.Tratamientos, "Reporte de tratamientos", "Tratamientos realizados por período y estado", "activity"),
-        new(ReporteTipo.Pagos, "Reporte de pagos", "Ingresos y pagos por período y método", "money")
+        new(ReporteTipo.Citas, "Citas", "calendar"),
+        new(ReporteTipo.Pacientes, "Pacientes", "users"),
+        new(ReporteTipo.Tratamientos, "Tratamientos", "activity"),
+        new(ReporteTipo.Pagos, "Pagos", "money")
     ];
 
     private static readonly IReadOnlyList<PresetInfo> Presets =
@@ -526,9 +456,6 @@
 
     private string EtiquetaEstado =>
         seleccionado == ReporteTipo.Pagos ? "Método de pago" : "Estado";
-
-    private string TituloSeleccionado =>
-        Tipos.FirstOrDefault(tipo => tipo.Tipo == seleccionado)?.Titulo ?? "Reporte";
 
     private IReadOnlyList<EstadoOpcion> EstadosDisponibles => seleccionado switch
     {
@@ -710,7 +637,6 @@
     private sealed record TipoReporteInfo(
         ReporteTipo Tipo,
         string Titulo,
-        string Descripcion,
         string Icono);
 
     private sealed record EstadoOpcion(string Valor, string Texto);

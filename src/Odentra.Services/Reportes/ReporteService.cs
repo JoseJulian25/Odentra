@@ -106,7 +106,7 @@ public sealed class ReporteService(IReporteRepository repository) : IReporteServ
 
         return new ReporteResultadoDto(
             ReporteTipo.Citas,
-            "Reporte de citas",
+            "Citas",
             "Citas por período, odontólogo y estado",
             Periodo(filtro),
             Filtros(filtro, odontologo, "Estado", estado.HasValue ? TextoCita(estado.Value) : "Todos"),
@@ -180,7 +180,7 @@ public sealed class ReporteService(IReporteRepository repository) : IReporteServ
 
         return new ReporteResultadoDto(
             ReporteTipo.Pacientes,
-            "Reporte de pacientes",
+            "Pacientes",
             "Pacientes registrados, activos e inactivos",
             Periodo(filtro),
             Filtros(filtro, null, "Estado", estado.HasValue ? TextoRegistro(estado.Value) : "Todos"),
@@ -250,7 +250,7 @@ public sealed class ReporteService(IReporteRepository repository) : IReporteServ
 
         return new ReporteResultadoDto(
             ReporteTipo.Tratamientos,
-            "Reporte de tratamientos",
+            "Tratamientos",
             "Tratamientos realizados por período y estado",
             Periodo(filtro),
             Filtros(filtro, odontologo, "Estado", estado.HasValue ? TextoTratamiento(estado.Value) : "Todos"),
@@ -325,7 +325,7 @@ public sealed class ReporteService(IReporteRepository repository) : IReporteServ
 
         return new ReporteResultadoDto(
             ReporteTipo.Pagos,
-            "Reporte de pagos",
+            "Pagos",
             "Ingresos y pagos por período y método",
             Periodo(filtro),
             Filtros(filtro, null, "Método de pago", metodo.HasValue ? TextoMetodo(metodo.Value) : "Todos"),
