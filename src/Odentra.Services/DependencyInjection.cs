@@ -20,7 +20,6 @@ using Odentra.Services.Tratamientos;
 using Odentra.Services.Usuarios;
 using Odentra.Services.Auditoria;
 using Odentra.Services.Reportes;
-using Odentra.Services.Tratamientos;
 using Odentra.Services.Pendientes;
 using Odentra.Services.PlanesTratamiento;
 

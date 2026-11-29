@@ -442,9 +442,9 @@
                         <label class="form-label" for="realizado-paciente">Paciente</label>
                         <InputSelect id="realizado-paciente" @bind-Value="realizadoForm.PacienteId" class="form-control">
                             <option value="0">Seleccione un paciente...</option>
-                            @foreach (var paciente in catalogos.Pacientes)
+                            @foreach (var paciente in PacientesFiltrados)
                             {
-                                <option value="@paciente.Id">@paciente.Texto</option>
+                                <option value="@paciente.Id">@paciente.Nombre</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="() => realizadoForm.PacienteId" class="field-error" />
@@ -511,7 +511,7 @@
                     </div>
 
                     @* Precio final y estado clínico inicial. *@
-                    <div class="form-section-title">Facturación y estado</div>
+                    <div class="form-section-title">Facturación y estado inicial</div>
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label" for="realizado-precio">Precio (RD$)</label>
@@ -523,13 +523,9 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label" for="realizado-estado">Estado</label>
-                            <InputSelect id="realizado-estado" @bind-Value="realizadoForm.Estado" class="form-control">
-                                <option value="@EstadoTratamiento.Pendiente">Pendiente</option>
-                                <option value="@EstadoTratamiento.EnProceso">En proceso</option>
-                                <option value="@EstadoTratamiento.Completado">Completado</option>
-                                <option value="@EstadoTratamiento.Cancelado">Cancelado</option>
-                            </InputSelect>
+                            <label class="form-label" for="realizado-estado">Estado inicial</label>
+                            <input id="realizado-estado" class="form-control" value="En proceso" readonly />
+                            <p class="form-hint">El estado se cambia desde las acciones del tratamiento.</p>
                         </div>
                     </div>
 
