@@ -1,0 +1,549 @@
+@using System.Globalization
+@using Odentra.Data.Entities
+@using Odentra.Services.PlanesTratamiento
+@using Odentra.Services.PlanesTratamiento.DTOs
+@using Odentra.Services.Tratamientos
+@using Odentra.Services.Tratamientos.DTOs
+@inject IPlanTratamientoService PlanService
+@inject ITratamientoService TratamientoService
+@inject IJSRuntime JS
+
+<section class="structured-plan">
+    <div class="structured-plan-heading">
+        <div>
+            <h3>Plan estructurado</h3>
+            <span>@((planes?.Count ?? 0) == 1 ? "1 plan" : $"{planes?.Count ?? 0} planes")</span>
+        </div>
+        @if (PuedeCrear)
+        {
+            <button type="button" class="secondary-action" @onclick="CrearPlanAsync" disabled="@accionando">
+                + Crear plan
+            </button>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="plan-message plan-error" role="alert">@errorMessage</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="plan-message plan-success" role="status">@successMessage</div>
+    }
+
+    @if (cargando && planes is null)
+    {
+        <div class="plan-empty">Cargando planes...</div>
+    }
+    else if (planes is null)
+    {
+        <div class="plan-empty">
+            <button type="button" class="plan-text-action" @onclick="async () => { await CargarPlanesAsync(); }">Reintentar carga</button>
+        </div>
+    }
+    else if (planes.Count == 0)
+    {
+        <div class="plan-empty">Todavía no hay un plan estructurado asociado a esta consulta.</div>
+    }
+    else
+    {
+        @foreach (var plan in planes)
+        {
+            <article class="plan-card">
+                <header class="plan-card-header">
+                    <div>
+                        <strong>Plan #@plan.Id</strong>
+                        <span>@plan.Fecha.ToString("dd/MM/yyyy") · @plan.Odontologo</span>
+                    </div>
+                    <span class="plan-status @EstadoClase(plan.Estado)">@EstadoTexto(plan.Estado)</span>
+                </header>
+
+                @if (!string.IsNullOrWhiteSpace(plan.Observaciones))
+                {
+                    <p class="plan-notes">@plan.Observaciones</p>
+                }
+
+                @if (plan.Items.Count == 0)
+                {
+                    <div class="plan-empty">Agrega tratamientos para preparar el plan.</div>
+                }
+                else
+                {
+                    <div class="plan-items">
+                        @foreach (var item in plan.Items)
+                        {
+                            <div class="plan-item">
+                                <div class="plan-item-main">
+                                    <strong>@item.Tratamiento</strong>
+                                    <span>
+                                        @(item.Pieza ?? "Sin pieza") · @item.Sesiones @(item.Sesiones == 1 ? "sesión" : "sesiones")
+                                    </span>
+                                    @if (!string.IsNullOrWhiteSpace(item.Observaciones))
+                                    {
+                                        <small>@item.Observaciones</small>
+                                    }
+                                </div>
+                                <div class="plan-item-meta">
+                                    <span class="plan-status @EstadoClase(item.Estado)">@EstadoTexto(item.Estado)</span>
+                                    @if (PuedeVerPagos)
+                                    {
+                                        <strong>@Money(item.Subtotal)</strong>
+                                        <small>@Money(item.Precio) por sesión</small>
+                                    }
+                                    <div class="plan-item-actions">
+                                        @if (PuedeModificar && plan.Estado == EstadoPlanTratamiento.Borrador &&
+                                             item.Estado == EstadoPlanItem.Pendiente)
+                                        {
+                                            <button type="button" class="plan-text-action" @onclick="() => AbrirEdicionAsync(plan.Id, item)">
+                                                Editar
+                                            </button>
+                                            <button type="button" class="plan-text-action danger" @onclick="() => EliminarItemAsync(plan.Id, item.Id)">
+                                                Eliminar
+                                            </button>
+                                        }
+                                        @if (PuedeCrearTratamiento &&
+                                             (plan.Estado is EstadoPlanTratamiento.Aprobado or EstadoPlanTratamiento.EnEjecucion) &&
+                                             item.Estado == EstadoPlanItem.Pendiente)
+                                        {
+                                            <button type="button" class="plan-text-action" @onclick="() => EjecutarItemAsync(plan.Id, item.Id)" disabled="@accionando">
+                                                Ejecutar
+                                            </button>
+                                        }
+                                        @if (PuedeGestionarEjecucion && item.Estado == EstadoPlanItem.EnProceso)
+                                        {
+                                            <button type="button" class="plan-text-action" @onclick="() => CompletarItemAsync(plan.Id, item.Id)" disabled="@accionando">
+                                                Completar
+                                            </button>
+                                        }
+                                        @if (PuedeGestionarEjecucion && item.Estado is not (EstadoPlanItem.Completado or EstadoPlanItem.Cancelado))
+                                        {
+                                            <button type="button" class="plan-text-action danger" @onclick="() => CancelarItemAsync(plan.Id, item.Id)" disabled="@accionando">
+                                                Cancelar
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <footer class="plan-card-footer">
+                    @if (PuedeVerPagos)
+                    {
+                        <span>Total <strong>@Money(plan.Total)</strong></span>
+                        <span>Ejecutado <strong>@Money(plan.TotalEjecutado)</strong></span>
+                        <span>Pendiente <strong>@Money(plan.TotalPendiente)</strong></span>
+                    }
+                    <div class="plan-footer-actions">
+                        @if (PuedeModificar && plan.Estado == EstadoPlanTratamiento.Borrador)
+                        {
+                            <button type="button" class="secondary-action" @onclick="() => AbrirNuevoItemAsync(plan.Id)" disabled="@accionando">
+                                + Agregar tratamiento
+                            </button>
+                            @if (plan.Items.Count > 0)
+                            {
+                                <button type="button" class="primary-action" @onclick="() => AprobarAsync(plan.Id)" disabled="@accionando">
+                                    Aprobar plan
+                                </button>
+                            }
+                        }
+                        @if (PuedeModificar && plan.Estado is not (EstadoPlanTratamiento.Completado or EstadoPlanTratamiento.Cancelado))
+                        {
+                            <button type="button" class="plan-text-action danger" @onclick="() => CancelarPlanAsync(plan.Id)" disabled="@accionando">
+                                Cancelar plan
+                            </button>
+                        }
+                    </div>
+                </footer>
+            </article>
+        }
+    }
+</section>
+
+@if (mostrarModalItem)
+{
+    <div class="modal-backdrop">
+        <section class="modal-card plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-item-title">
+            <div class="modal-header">
+                <h2 class="modal-title" id="plan-item-title">@(itemForm.Id == 0 ? "Agregar tratamiento" : "Editar tratamiento")</h2>
+                <button type="button" class="modal-close-btn" aria-label="Cerrar" @onclick="CerrarModalItem">×</button>
+            </div>
+            <EditForm Model="itemForm" OnValidSubmit="GuardarItemAsync">
+                <DataAnnotationsValidator />
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorModal))
+                    {
+                        <div class="plan-message plan-error" role="alert">@errorModal</div>
+                    }
+                    <div class="form-group">
+                        <label for="plan-treatment">Tratamiento</label>
+                        <InputSelect id="plan-treatment" class="form-control" @bind-Value="itemForm.TratamientoId" @bind-Value:after="ActualizarPrecioBase">
+                            <option value="0">Selecciona un tratamiento</option>
+                            @foreach (var tratamiento in catalogoTratamientos)
+                            {
+                                <option value="@tratamiento.Id">@tratamiento.Nombre</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => itemForm.TratamientoId)" />
+                    </div>
+                    <div class="form-group">
+                        <label for="plan-tooth">Pieza dental (opcional)</label>
+                        <InputSelect id="plan-tooth" class="form-control" @bind-Value="itemForm.PiezaDentalId">
+                            <option value="">Sin pieza dental</option>
+                            @foreach (var pieza in piezas)
+                            {
+                                <option value="@pieza.Id">@pieza.NumeroFDI · @pieza.Nombre</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="plan-form-row">
+                        <div class="form-group">
+                            <label for="plan-price">Precio por sesión (RD$)</label>
+                            <InputNumber id="plan-price" class="form-control" @bind-Value="itemForm.Precio" min="0" step="0.01" />
+                            <ValidationMessage For="@(() => itemForm.Precio)" />
+                        </div>
+                        <div class="form-group">
+                            <label for="plan-sessions">Sesiones</label>
+                            <InputNumber id="plan-sessions" class="form-control" @bind-Value="itemForm.Sesiones" min="1" max="100" />
+                            <ValidationMessage For="@(() => itemForm.Sesiones)" />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="plan-item-notes">Observaciones</label>
+                        <InputTextArea id="plan-item-notes" class="form-control" @bind-Value="itemForm.Observaciones" />
+                        <ValidationMessage For="@(() => itemForm.Observaciones)" />
+                    </div>
+                    @if (PuedeVerPagos)
+                    {
+                        <div class="plan-modal-total">Subtotal: <strong>@Money(itemForm.Precio * itemForm.Sesiones)</strong></div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="secondary-action" @onclick="CerrarModalItem">Cancelar</button>
+                    <button type="submit" class="primary-action" disabled="@accionando">
+                        @(accionando ? "Guardando..." : "Guardar")
+                    </button>
+                </div>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-DO");
+
+    [Parameter, EditorRequired] public int PacienteId { get; set; }
+    [Parameter, EditorRequired] public int ConsultaId { get; set; }
+    [Parameter, EditorRequired] public int OdontologoId { get; set; }
+    [Parameter] public string? ObservacionesIniciales { get; set; }
+    [Parameter] public bool PuedeEditarPlan { get; set; }
+    [Parameter] public bool PuedeCrearTratamiento { get; set; }
+    [Parameter] public bool PuedeEditarTratamiento { get; set; }
+    [Parameter] public bool PuedeVerPagos { get; set; }
+
+    private IReadOnlyList<PlanTratamientoDto>? planes;
+    private IReadOnlyList<TratamientoOptionDto> catalogoTratamientos = [];
+    private IReadOnlyList<PiezaDentalOptionDto> piezas = [];
+    private PlanItemFormDto itemForm = new();
+    private bool catalogoCargado;
+    private bool cargando;
+    private bool accionando;
+    private bool mostrarModalItem;
+    private int pacienteCargado;
+    private int consultaCargada;
+    private string? errorMessage;
+    private string? successMessage;
+    private string? errorModal;
+
+    private bool PuedeCrear => PuedeEditarPlan || PuedeCrearTratamiento;
+    private bool PuedeModificar => PuedeEditarPlan || PuedeCrearTratamiento;
+    private bool PuedeGestionarEjecucion => PuedeEditarPlan || PuedeEditarTratamiento;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (pacienteCargado != PacienteId || consultaCargada != ConsultaId)
+        {
+            pacienteCargado = PacienteId;
+            consultaCargada = ConsultaId;
+            await CargarPlanesAsync();
+        }
+    }
+
+    private async Task<bool> CargarPlanesAsync()
+    {
+        cargando = true;
+        errorMessage = null;
+        try
+        {
+            planes = await PlanService.GetByConsultaAsync(ConsultaId);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            errorMessage = "No fue posible cargar los planes de tratamiento.";
+            return false;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task CrearPlanAsync()
+    {
+        await EjecutarAccionAsync(async () =>
+        {
+            await PlanService.CreateAsync(new PlanTratamientoFormDto
+            {
+                PacienteId = PacienteId,
+                ConsultaId = ConsultaId,
+                OdontologoId = OdontologoId,
+                Fecha = DateTime.Today,
+                Observaciones = ObservacionesIniciales
+            });
+        }, "Se creó el plan en borrador.");
+    }
+
+    private async Task AbrirNuevoItemAsync(int planId)
+    {
+        errorMessage = null;
+        await CargarCatalogosAsync();
+        if (!catalogoCargado)
+        {
+            return;
+        }
+
+        itemForm = new PlanItemFormDto
+        {
+            PlanTratamientoId = planId,
+            Sesiones = 1
+        };
+        errorModal = null;
+        mostrarModalItem = true;
+    }
+
+    private async Task AbrirEdicionAsync(int planId, PlanTratamientoItemDto item)
+    {
+        errorMessage = null;
+        await CargarCatalogosAsync();
+        if (!catalogoCargado)
+        {
+            return;
+        }
+
+        itemForm = new PlanItemFormDto
+        {
+            Id = item.Id,
+            PlanTratamientoId = planId,
+            TratamientoId = item.TratamientoId,
+            PiezaDentalId = item.PiezaDentalId,
+            Precio = item.Precio,
+            Sesiones = item.Sesiones,
+            Observaciones = item.Observaciones
+        };
+        errorModal = null;
+        mostrarModalItem = true;
+    }
+
+    private async Task CargarCatalogosAsync()
+    {
+        if (catalogoCargado)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        try
+        {
+            catalogoTratamientos = await TratamientoService.GetTratamientosAsync(soloActivos: true);
+            piezas = await TratamientoService.GetPiezasAsync();
+            catalogoCargado = true;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            errorMessage = "No fue posible cargar el catálogo de tratamientos y piezas.";
+        }
+    }
+
+    private void ActualizarPrecioBase()
+    {
+        var tratamiento = catalogoTratamientos.FirstOrDefault(item => item.Id == itemForm.TratamientoId);
+        if (tratamiento is not null)
+        {
+            itemForm.Precio = tratamiento.PrecioBase;
+        }
+    }
+
+    private async Task GuardarItemAsync()
+    {
+        if (accionando)
+        {
+            return;
+        }
+
+        accionando = true;
+        errorModal = null;
+        successMessage = null;
+        try
+        {
+            if (itemForm.Id == 0)
+            {
+                await PlanService.AddItemAsync(itemForm);
+                successMessage = "Se agregó el tratamiento al plan.";
+            }
+            else
+            {
+                await PlanService.UpdateItemAsync(itemForm);
+                successMessage = "Se actualizó el tratamiento del plan.";
+            }
+
+            mostrarModalItem = false;
+            if (!await CargarPlanesAsync())
+            {
+                successMessage = null;
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorModal = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            errorModal = "No fue posible guardar el tratamiento del plan.";
+        }
+        finally
+        {
+            accionando = false;
+        }
+    }
+
+    private Task AprobarAsync(int planId) =>
+        EjecutarAccionAsync(() => PlanService.AprobarAsync(planId), "El plan fue aprobado.");
+
+    private Task EjecutarItemAsync(int planId, int itemId) =>
+        EjecutarAccionAsync(async () => { await PlanService.EjecutarItemAsync(planId, itemId); },
+            "El tratamiento se registró y quedó en proceso.");
+
+    private Task CompletarItemAsync(int planId, int itemId) =>
+        EjecutarAccionAsync(() => PlanService.CompletarItemAsync(planId, itemId),
+            "El tratamiento quedó completado.");
+
+    private async Task EliminarItemAsync(int planId, int itemId)
+    {
+        var confirmar = await JS.InvokeAsync<bool>("confirm", "¿Eliminar este ítem del borrador?");
+        if (confirmar)
+        {
+            await EjecutarAccionAsync(() => PlanService.RemoveItemAsync(planId, itemId),
+                "Se eliminó el ítem del plan.");
+        }
+    }
+
+    private async Task CancelarItemAsync(int planId, int itemId)
+    {
+        var confirmar = await JS.InvokeAsync<bool>(
+            "confirm",
+            "¿Cancelar este ítem? Si ya se ejecutó y tiene pagos, no se podrá cancelar.");
+        if (confirmar)
+        {
+            await EjecutarAccionAsync(() => PlanService.CancelarItemAsync(planId, itemId),
+                "Se canceló el ítem del plan.");
+        }
+    }
+
+    private async Task CancelarPlanAsync(int planId)
+    {
+        var confirmar = await JS.InvokeAsync<bool>(
+            "confirm",
+            "¿Cancelar el plan? Los ítems pendientes también se cancelarán.");
+        if (confirmar)
+        {
+            await EjecutarAccionAsync(() => PlanService.CancelarAsync(planId),
+                "Se canceló el plan de tratamiento.");
+        }
+    }
+
+    private async Task EjecutarAccionAsync(Func<Task> action, string mensajeExito)
+    {
+        if (accionando)
+        {
+            return;
+        }
+
+        accionando = true;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await action();
+            if (await CargarPlanesAsync())
+            {
+                successMessage = mensajeExito;
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            errorMessage = "No fue posible completar la operación del plan.";
+        }
+        finally
+        {
+            accionando = false;
+        }
+    }
+
+    private void CerrarModalItem()
+    {
+        if (!accionando)
+        {
+            mostrarModalItem = false;
+        }
+    }
+
+    private static string Money(decimal value) => $"RD$ {value.ToString("N2", Cultura)}";
+
+    private static string EstadoTexto(EstadoPlanTratamiento estado) => estado switch
+    {
+        EstadoPlanTratamiento.Borrador => "Borrador",
+        EstadoPlanTratamiento.Aprobado => "Aprobado",
+        EstadoPlanTratamiento.EnEjecucion => "En ejecución",
+        EstadoPlanTratamiento.Completado => "Completado",
+        EstadoPlanTratamiento.Cancelado => "Cancelado",
+        _ => estado.ToString()
+    };
+
+    private static string EstadoTexto(EstadoPlanItem estado) => estado switch
+    {
+        EstadoPlanItem.Pendiente => "Pendiente",
+        EstadoPlanItem.EnProceso => "En proceso",
+        EstadoPlanItem.Completado => "Completado",
+        EstadoPlanItem.Cancelado => "Cancelado",
+        _ => estado.ToString()
+    };
+
+    private static string EstadoClase(EstadoPlanTratamiento estado) => estado switch
+    {
+        EstadoPlanTratamiento.Borrador => "draft",
+        EstadoPlanTratamiento.Aprobado => "approved",
+        EstadoPlanTratamiento.EnEjecucion => "in-progress",
+        EstadoPlanTratamiento.Completado => "completed",
+        EstadoPlanTratamiento.Cancelado => "cancelled",
+        _ => string.Empty
+    };
+
+    private static string EstadoClase(EstadoPlanItem estado) => estado switch
+    {
+        EstadoPlanItem.Pendiente => "draft",
+        EstadoPlanItem.EnProceso => "in-progress",
+        EstadoPlanItem.Completado => "completed",
+        EstadoPlanItem.Cancelado => "cancelled",
+        _ => string.Empty
+    };
+}

@@ -27,6 +27,8 @@ public interface IHistoriaClinicaRepository
     /// </summary>
     Task<ConsultaClinica?> GetConsultaAsync(int consultaId, CancellationToken cancellationToken = default);
 
+    Task<ConsultaAdjunto?> GetAdjuntoAsync(int adjuntoId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// La consulta clínica que ya está ligada a una cita, o null si esa cita todavía no tiene
     /// consulta. Sirve para no crear dos consultas para la misma cita (una cita atendida
@@ -54,6 +56,21 @@ public interface IHistoriaClinicaRepository
 
     /// <summary>Prepara una consulta clínica nueva para insertarla en la base de datos.</summary>
     Task AddConsultaAsync(ConsultaClinica consulta, CancellationToken cancellationToken = default);
+
+    Task AddAddendumWithAuditAsync(
+        ConsultaAddendum addendum,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default);
+
+    Task AddAdjuntoWithAuditAsync(
+        ConsultaAdjunto adjunto,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default);
+
+    Task RemoveAdjuntoWithAuditAsync(
+        ConsultaAdjunto adjunto,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Aplica en la base de datos todos los cambios pendientes.</summary>
     Task SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -181,6 +181,92 @@ namespace Odentra.Data.Migrations
                     b.ToTable("Citas", (string)null);
                 });
 
+            modelBuilder.Entity("Odentra.Data.Entities.ConsultaAddendum", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConsultaClinicaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("ConsultaClinicaId", "Fecha");
+
+                    b.ToTable("ConsultasAddendas", (string)null);
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.ConsultaAdjunto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConsultaClinicaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("NombreOriginal")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("RutaRelativa")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long>("TamanoBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TipoMime")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RutaRelativa")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("ConsultaClinicaId", "Fecha");
+
+                    b.ToTable("ConsultasAdjuntos", (string)null);
+                });
+
             modelBuilder.Entity("Odentra.Data.Entities.ConsultaClinica", b =>
                 {
                     b.Property<int>("Id")
@@ -210,6 +296,9 @@ namespace Odentra.Data.Migrations
 
                     b.Property<string>("Motivo")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("NoRequiereTratamiento")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Observaciones")
                         .HasColumnType("nvarchar(max)");
@@ -282,6 +371,57 @@ namespace Odentra.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("HistoriasClinicas", (string)null);
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.HistorialOdontograma", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ConsultaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EstadoAnterior")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("EstadoNuevo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Observaciones")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("OdontologoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PacienteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PiezaDentalId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultaId");
+
+                    b.HasIndex("OdontologoId");
+
+                    b.HasIndex("PiezaDentalId");
+
+                    b.HasIndex("PacienteId", "PiezaDentalId", "Fecha");
+
+                    b.ToTable("HistorialOdontograma", (string)null);
                 });
 
             modelBuilder.Entity("Odentra.Data.Entities.InformacionClinica", b =>
@@ -552,6 +692,107 @@ namespace Odentra.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PiezasDentales", (string)null);
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.PlanTratamiento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ConsultaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("OdontologoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PacienteId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultaId");
+
+                    b.HasIndex("OdontologoId");
+
+                    b.HasIndex("PacienteId", "Fecha");
+
+                    b.ToTable("PlanesTratamiento", (string)null);
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.PlanTratamientoItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("PiezaDentalId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlanTratamientoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Precio")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("Sesiones")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TratamientoId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TratamientoRealizadoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PiezaDentalId");
+
+                    b.HasIndex("PlanTratamientoId");
+
+                    b.HasIndex("TratamientoId");
+
+                    b.HasIndex("TratamientoRealizadoId")
+                        .IsUnique()
+                        .HasFilter("[TratamientoRealizadoId] IS NOT NULL");
+
+                    b.ToTable("PlanesTratamientoItems", (string)null);
                 });
 
             modelBuilder.Entity("Odentra.Data.Entities.RegistroAuditoria", b =>
@@ -942,6 +1183,44 @@ namespace Odentra.Data.Migrations
                     b.Navigation("Paciente");
                 });
 
+            modelBuilder.Entity("Odentra.Data.Entities.ConsultaAddendum", b =>
+                {
+                    b.HasOne("Odentra.Data.Entities.ConsultaClinica", "ConsultaClinica")
+                        .WithMany("Addendas")
+                        .HasForeignKey("ConsultaClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.Usuario", "Usuario")
+                        .WithMany("AddendasConsulta")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConsultaClinica");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.ConsultaAdjunto", b =>
+                {
+                    b.HasOne("Odentra.Data.Entities.ConsultaClinica", "ConsultaClinica")
+                        .WithMany("Adjuntos")
+                        .HasForeignKey("ConsultaClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.Usuario", "Usuario")
+                        .WithMany("AdjuntosConsulta")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConsultaClinica");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("Odentra.Data.Entities.ConsultaClinica", b =>
                 {
                     b.HasOne("Odentra.Data.Entities.Cita", "Cita")
@@ -987,6 +1266,40 @@ namespace Odentra.Data.Migrations
                     b.Navigation("Paciente");
                 });
 
+            modelBuilder.Entity("Odentra.Data.Entities.HistorialOdontograma", b =>
+                {
+                    b.HasOne("Odentra.Data.Entities.ConsultaClinica", "Consulta")
+                        .WithMany("HistorialOdontograma")
+                        .HasForeignKey("ConsultaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Odentra.Data.Entities.Odontologo", "Odontologo")
+                        .WithMany("HistorialOdontograma")
+                        .HasForeignKey("OdontologoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.Paciente", "Paciente")
+                        .WithMany("HistorialOdontograma")
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.PiezaDental", "PiezaDental")
+                        .WithMany("HistorialOdontograma")
+                        .HasForeignKey("PiezaDentalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Consulta");
+
+                    b.Navigation("Odontologo");
+
+                    b.Navigation("Paciente");
+
+                    b.Navigation("PiezaDental");
+                });
+
             modelBuilder.Entity("Odentra.Data.Entities.Odontologo", b =>
                 {
                     b.HasOne("Odentra.Data.Entities.Usuario", "Usuario")
@@ -1014,6 +1327,65 @@ namespace Odentra.Data.Migrations
                     b.Navigation("TratamientoRealizado");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.PlanTratamiento", b =>
+                {
+                    b.HasOne("Odentra.Data.Entities.ConsultaClinica", "Consulta")
+                        .WithMany("PlanesTratamiento")
+                        .HasForeignKey("ConsultaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Odentra.Data.Entities.Odontologo", "Odontologo")
+                        .WithMany("PlanesTratamiento")
+                        .HasForeignKey("OdontologoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.Paciente", "Paciente")
+                        .WithMany("PlanesTratamiento")
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Consulta");
+
+                    b.Navigation("Odontologo");
+
+                    b.Navigation("Paciente");
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.PlanTratamientoItem", b =>
+                {
+                    b.HasOne("Odentra.Data.Entities.PiezaDental", "PiezaDental")
+                        .WithMany("PlanesTratamientoItems")
+                        .HasForeignKey("PiezaDentalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Odentra.Data.Entities.PlanTratamiento", "PlanTratamiento")
+                        .WithMany("Items")
+                        .HasForeignKey("PlanTratamientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.Tratamiento", "Tratamiento")
+                        .WithMany("PlanesTratamientoItems")
+                        .HasForeignKey("TratamientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odentra.Data.Entities.TratamientoRealizado", "TratamientoRealizado")
+                        .WithMany("PlanesTratamientoItems")
+                        .HasForeignKey("TratamientoRealizadoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PiezaDental");
+
+                    b.Navigation("PlanTratamiento");
+
+                    b.Navigation("Tratamiento");
+
+                    b.Navigation("TratamientoRealizado");
                 });
 
             modelBuilder.Entity("Odentra.Data.Entities.RegistroAuditoria", b =>
@@ -1121,6 +1493,14 @@ namespace Odentra.Data.Migrations
 
             modelBuilder.Entity("Odentra.Data.Entities.ConsultaClinica", b =>
                 {
+                    b.Navigation("Addendas");
+
+                    b.Navigation("Adjuntos");
+
+                    b.Navigation("HistorialOdontograma");
+
+                    b.Navigation("PlanesTratamiento");
+
                     b.Navigation("TratamientosRealizados");
                 });
 
@@ -1135,6 +1515,10 @@ namespace Odentra.Data.Migrations
 
                     b.Navigation("ConsultasClinicas");
 
+                    b.Navigation("HistorialOdontograma");
+
+                    b.Navigation("PlanesTratamiento");
+
                     b.Navigation("RegistrosOdontograma");
 
                     b.Navigation("TratamientosRealizados");
@@ -1148,6 +1532,10 @@ namespace Odentra.Data.Migrations
 
                     b.Navigation("HistoriaClinica");
 
+                    b.Navigation("HistorialOdontograma");
+
+                    b.Navigation("PlanesTratamiento");
+
                     b.Navigation("RegistrosOdontograma");
 
                     b.Navigation("TratamientosRealizados");
@@ -1160,9 +1548,18 @@ namespace Odentra.Data.Migrations
 
             modelBuilder.Entity("Odentra.Data.Entities.PiezaDental", b =>
                 {
+                    b.Navigation("HistorialOdontograma");
+
+                    b.Navigation("PlanesTratamientoItems");
+
                     b.Navigation("RegistrosOdontograma");
 
                     b.Navigation("TratamientosRealizados");
+                });
+
+            modelBuilder.Entity("Odentra.Data.Entities.PlanTratamiento", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Odentra.Data.Entities.Rol", b =>
@@ -1172,16 +1569,24 @@ namespace Odentra.Data.Migrations
 
             modelBuilder.Entity("Odentra.Data.Entities.Tratamiento", b =>
                 {
+                    b.Navigation("PlanesTratamientoItems");
+
                     b.Navigation("TratamientosRealizados");
                 });
 
             modelBuilder.Entity("Odentra.Data.Entities.TratamientoRealizado", b =>
                 {
                     b.Navigation("Pagos");
+
+                    b.Navigation("PlanesTratamientoItems");
                 });
 
             modelBuilder.Entity("Odentra.Data.Entities.Usuario", b =>
                 {
+                    b.Navigation("AddendasConsulta");
+
+                    b.Navigation("AdjuntosConsulta");
+
                     b.Navigation("Odontologo");
 
                     b.Navigation("Pagos");

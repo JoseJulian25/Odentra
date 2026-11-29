@@ -1,0 +1,187 @@
+/* ============================================================
+   Alertas clínicas del paciente.
+   Se aíslan en su propio .razor.css para que Blazor agregue el
+   atributo de alcance y estos estilos no afecten otras pantallas.
+   ============================================================ */
+
+.clinical-alerts {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid #fecaca;
+    border-left: 4px solid #dc2626;
+    border-radius: 10px;
+    background: #fff7f7;
+    color: #7f1d1d;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+.clinical-alerts-icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    place-items: center;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.clinical-alerts-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+.clinical-alerts-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.clinical-alerts-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+
+.clinical-alerts-heading strong {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+
+.clinical-alerts-patient {
+    overflow: hidden;
+    color: #991b1b;
+    font-size: 11.5px;
+    opacity: .8;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.clinical-alerts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 18px;
+}
+
+.clinical-alert-item {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.clinical-alert-label {
+    color: #b91c1c;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+
+.clinical-alert-value {
+    overflow-wrap: anywhere;
+    color: #7f1d1d;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+/* Enfermedades: ámbar, para diferenciarlas de una alergia. */
+.clinical-alert-item.is-disease .clinical-alert-label {
+    color: #b45309;
+}
+
+.clinical-alert-item.is-disease .clinical-alert-value {
+    color: #78350f;
+}
+
+/* Medicamentos: azul, información de apoyo. */
+.clinical-alert-item.is-medication .clinical-alert-label {
+    color: #1d4ed8;
+}
+
+.clinical-alert-item.is-medication .clinical-alert-value {
+    color: #1e3a8a;
+}
+
+/* ------------------------- Versión compacta ------------------------- */
+
+.clinical-alerts.is-compact {
+    gap: 9px;
+    margin-bottom: 12px;
+    padding: 9px 11px;
+}
+
+.clinical-alerts.is-compact .clinical-alerts-icon {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+}
+
+.clinical-alerts.is-compact .clinical-alerts-icon svg {
+    width: 13px;
+    height: 13px;
+}
+
+.clinical-alerts.is-compact .clinical-alerts-heading {
+    margin-bottom: 4px;
+}
+
+.clinical-alerts.is-compact .clinical-alerts-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 4px 14px;
+}
+
+.clinical-alerts.is-compact .clinical-alert-value {
+    font-size: 11px;
+}
+
+/* ------------------------- Error de carga ------------------------- */
+
+.clinical-alerts-error {
+    border-color: #fde68a;
+    border-left-color: #d97706;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.clinical-alerts-error .clinical-alerts-icon {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.clinical-alerts-error strong {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.clinical-alerts-error-text {
+    display: block;
+    margin-top: 2px;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+/* --------------------------- Responsive --------------------------- */
+
+@media (max-width: 640px) {
+    .clinical-alerts {
+        padding: 10px 12px;
+    }
+
+    .clinical-alerts-grid {
+        grid-template-columns: 1fr;
+    }
+}

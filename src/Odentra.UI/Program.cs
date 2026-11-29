@@ -9,11 +9,14 @@ using Odentra.Services.Autenticacion;
 using Odentra.Services.Odontograma;
 using Odentra.Services.Reportes;
 using Odentra.Services.Reportes.DTOs;
+using Odentra.Services.HistoriasClinicas;
+using Odentra.UI.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddOdentraServices(builder.Configuration);
+builder.Services.AddSingleton<IConsultaAdjuntoStorage, ConsultaAdjuntoStorage>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -161,6 +164,7 @@ app.MapGet("/reportes/pdf", async (
     string? estado,
     ClaimsPrincipal user,
     IReportePdfService pdfService,
+    ILogger<Program> logger,
     CancellationToken cancellationToken) =>
 {
     if (!Enum.TryParse<ReporteTipo>(tipo, ignoreCase: true, out var reporteTipo))
@@ -183,7 +187,39 @@ app.MapGet("/reportes/pdf", async (
     {
         return Results.BadRequest(exception.Message);
     }
+    catch (Exception exception)
+    {
+        logger.LogError(exception, "Error inesperado al generar el PDF del reporte {ReporteTipo}.", reporteTipo);
+        return Results.Problem(
+            detail: "No fue posible generar el reporte PDF.",
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
 }).RequireAuthorization("Reportes.Ver");
+
+app.MapGet("/api/consultas/{consultaId:int}/adjuntos/{adjuntoId:int}", async (
+    int consultaId,
+    int adjuntoId,
+    HttpContext context,
+    IHistoriaClinicaService historiaClinicaService,
+    CancellationToken cancellationToken) =>
+{
+    var adjunto = await historiaClinicaService.ObtenerAdjuntoAsync(
+        consultaId,
+        adjuntoId,
+        cancellationToken);
+    if (adjunto is null)
+    {
+        return Results.NotFound();
+    }
+
+    context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    return Results.File(
+        adjunto.Contenido,
+        adjunto.TipoMime,
+        adjunto.NombreOriginal,
+        enableRangeProcessing: true);
+}).RequireAuthorization("HistoriaClinica.Ver");
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

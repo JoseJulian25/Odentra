@@ -11,12 +11,15 @@
 @using Odentra.Services.Auditoria.DTOs
 @using Odentra.Services.Pagos
 @using Odentra.Services.Pagos.DTOs
+@using Odentra.Services.Pendientes
 @using System.Globalization
 @inject ICitaService CitaService
 @inject IPacienteService PacienteService
 @inject IOdontologoService OdontologoService
 @inject IAuditoriaService AuditoriaService
 @inject IPagoService PagoService
+@inject IPendientesClinicosService PendientesService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 @* ============================================================================
    PÁGINA: Inicio (Dashboard)        Ruta: /
@@ -81,6 +84,16 @@
                         <small class="positive">Sin saldos pendientes</small>
                     }
                 </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="HistoriaClinica.Ver">
+            <Authorized>
+                <a class="stat-card pending-stat-card" href="/pendientes">
+                    <span>Pendientes clínicos</span>
+                    <strong>@(consultasClinicasPendientes?.ToString("N0") ?? "—")</strong>
+                    <small>@(errorPendientes ? "No se pudo cargar el conteo" : "Consultas abiertas por completar")</small>
+                </a>
             </Authorized>
         </AuthorizeView>
     </div>
@@ -230,6 +243,8 @@
     private int pacientesActivos = 0;
     private int pacientesNuevosSemana = 0;
     private int odontologosActivos = 0;
+    private int? consultasClinicasPendientes;
+    private bool errorPendientes;
 
     protected override async Task OnInitializedAsync()
     {
@@ -275,6 +290,23 @@
 
             // 4. SALDO PENDIENTE (misma fuente que el módulo de Pagos, sin datos ficticios)
             resumen = await PagoService.GetResumenAsync();
+
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            if (authenticationState.User.HasClaim(PermissionCatalog.ClaimType, "HistoriaClinica.Ver"))
+            {
+                try
+                {
+                    var pendientes = await PendientesService.GetPendientesAsync();
+                    consultasClinicasPendientes = pendientes.ConsultasAbiertas.Count;
+                    errorPendientes = false;
+                }
+                catch (Exception exception)
+                {
+                    Console.Error.WriteLine(exception);
+                    consultasClinicasPendientes = null;
+                    errorPendientes = true;
+                }
+            }
         }
         catch (Exception)
         {

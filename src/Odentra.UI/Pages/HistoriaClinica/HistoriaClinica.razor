@@ -1,11 +1,15 @@
 @page "/historia-clinica"
 @page "/historia-clinica/{PacienteId:int}"
 @attribute [Authorize(Policy = "HistoriaClinica.Ver")]
+@using Microsoft.Extensions.Logging
 @using Odentra.Data.Entities
 @using Odentra.Services.HistoriasClinicas
 @using Odentra.Services.HistoriasClinicas.DTOs
 @inject IHistoriaClinicaService HistoriaService
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ILogger<HistoriaClinica> Logger
 
 @* ============================================================================
    PÁGINA: Historia clínica        Rutas: /historia-clinica y /historia-clinica/{id}
@@ -153,6 +157,10 @@
                 <strong><span class="status-badge @(model.PacienteActivo ? "active" : "inactive")">@(model.PacienteActivo ? "Activo" : "Inactivo")</span></strong>
             </div>
         </section>
+
+        @* Alertas clínicas del paciente. Se refresca tras guardar la historia porque el
+           componente se vuelve a crear cuando cambia la fecha de modificación del modelo. *@
+        <AlertasClinicas PacienteId="model.PacienteId" @key="model.FechaModificacion" />
 
         <div class="tabs" role="tablist">
             <button type="button"
@@ -491,9 +499,9 @@
                     @foreach (var consulta in model.Consultas)
                     {
                         var abierta = consultasAbiertas.Contains(consulta.Id);
-                        <div class="consultation @(abierta ? "is-open" : "")">
+                        <div class="consultation @(abierta ? "is-open" : "") @(ConsultaDesdeUrl == consulta.Id ? "is-highlighted" : "")">
                             <button type="button" class="consultation-head" @onclick="() => ToggleConsulta(consulta.Id)">
-                                <span class="consultation-date">@consulta.Fecha.ToLocalTime().ToString("yyyy-MM-dd")</span>
+                                <span class="consultation-date">@consulta.Fecha.ToString("yyyy-MM-dd")</span>
                                 <span class="consultation-reason">@Mostrar(consulta.Motivo)</span>
                                 <span class="status-badge @EstadoClass(consulta.Estado)">@EstadoLabel(consulta.Estado)</span>
                                 <span class="consultation-doctor">@consulta.Odontologo</span>
@@ -513,8 +521,135 @@
                                     </div>
                                     <div>
                                         <dt>Plan de tratamiento</dt>
-                                        <dd>@Mostrar(consulta.PlanTratamiento)</dd>
+                                        <dd>@(consulta.NoRequiereTratamiento ? "No requiere tratamiento" : Mostrar(consulta.PlanTratamiento))</dd>
                                     </div>
+                                    <div class="consultation-treatments">
+                                        <dt>Tratamientos de esta consulta</dt>
+                                        @if (consulta.Tratamientos.Count == 0)
+                                        {
+                                            <dd>Sin tratamientos registrados</dd>
+                                        }
+                                        else
+                                        {
+                                            <ul>
+                                                @foreach (var tratamiento in consulta.Tratamientos)
+                                                {
+                                                    <li>
+                                                        <span>
+                                                            @tratamiento.Nombre
+                                                            @if (!string.IsNullOrWhiteSpace(tratamiento.Pieza))
+                                                            {
+                                                                <text> · @tratamiento.Pieza</text>
+                                                            }
+                                                            · RD$ @tratamiento.Precio.ToString("N2", new System.Globalization.CultureInfo("es-DO"))
+                                                        </span>
+                                                        <a href="/tratamientos?realizado=@tratamiento.Id">Ver</a>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                    @if (consulta.CambiosOdontograma.Count > 0)
+                                    {
+                                        <div class="consultation-odontogram">
+                                            <dt>Cambios de odontograma</dt>
+                                            <ul>
+                                                @foreach (var cambio in consulta.CambiosOdontograma)
+                                                {
+                                                    <li>
+                                                        <div>
+                                                            <strong>@cambio.Pieza</strong>
+                                                            <span>@cambio.EstadoAnterior → @cambio.EstadoNuevo</span>
+                                                            @if (!string.IsNullOrWhiteSpace(cambio.Observaciones))
+                                                            {
+                                                                <small>@cambio.Observaciones</small>
+                                                            }
+                                                        </div>
+                                                        <div class="odontogram-change-meta">
+                                                            <time>@cambio.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</time>
+                                                            <span>@cambio.Odontologo</span>
+                                                        </div>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+                                    @if (consulta.Enmiendas.Count > 0)
+                                    {
+                                        <div class="consultation-addenda">
+                                            <dt>Enmiendas posteriores</dt>
+                                            <ol>
+                                                @foreach (var enmienda in consulta.Enmiendas)
+                                                {
+                                                    <li>
+                                                        <p>@enmienda.Texto</p>
+                                                        <small>@enmienda.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @enmienda.Usuario</small>
+                                                    </li>
+                                                }
+                                            </ol>
+                                        </div>
+                                    }
+                                    @if (consulta.Estado == EstadoConsulta.Cerrada && canEdit)
+                                    {
+                                        <div class="consultation-actions">
+                                            <button type="button" class="secondary-action"
+                                                    @onclick="() => AbrirModalAddendum(consulta)">
+                                                Agregar enmienda
+                                            </button>
+                                        </div>
+                                    }
+                                    <div class="consultation-attachments">
+                                        <dt>Adjuntos</dt>
+                                        @if (consulta.Adjuntos.Count == 0)
+                                        {
+                                            <p class="attachment-empty">Sin adjuntos</p>
+                                        }
+                                        else
+                                        {
+                                            <ul>
+                                                @foreach (var adjunto in consulta.Adjuntos)
+                                                {
+                                                    <li>
+                                                        <div class="attachment-details">
+                                                            <strong>@adjunto.NombreOriginal</strong>
+                                                            <small>@FormatoTamano(adjunto.TamanoBytes) · @adjunto.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @adjunto.Usuario</small>
+                                                        </div>
+                                                        <div class="attachment-actions">
+                                                            <a href="@($"/api/consultas/{consulta.Id}/adjuntos/{adjunto.Id}")"
+                                                               download="@adjunto.NombreOriginal">
+                                                                Descargar
+                                                            </a>
+                                                            @if (canEdit)
+                                                            {
+                                                                <button type="button"
+                                                                        @onclick="() => EliminarAdjuntoAsync(consulta.Id, adjunto.Id)"
+                                                                        disabled="@eliminandoAdjunto">
+                                                                    Eliminar
+                                                                </button>
+                                                            }
+                                                        </div>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                        @if (canEdit && consulta.Estado != EstadoConsulta.Cancelada)
+                                        {
+                                            <label class="attachment-upload">
+                                                <span>@(subiendoAdjunto ? "Subiendo archivo..." : "Subir JPG, PNG, WEBP o PDF (máx. 10 MB)")</span>
+                                                <InputFile OnChange="@(args => SubirAdjuntoAsync(consulta.Id, args))"
+                                                           accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                                           disabled="@subiendoAdjunto" />
+                                            </label>
+                                        }
+                                    </div>
+                                    <PlanTratamientoPanel PacienteId="@model.PacienteId"
+                                                          ConsultaId="@consulta.Id"
+                                                          OdontologoId="@consulta.OdontologoId"
+                                                          ObservacionesIniciales="@consulta.PlanTratamiento"
+                                                          PuedeEditarPlan="@canEdit"
+                                                          PuedeCrearTratamiento="@canCreateTratamiento"
+                                                          PuedeEditarTratamiento="@canEditTratamiento"
+                                                          PuedeVerPagos="@canViewPagos" />
                                     @* Si la consulta nació de una cita atendida, se deja el enlace a esa cita. *@
                                     @if (consulta.CitaId.HasValue)
                                     {
@@ -538,6 +673,7 @@
                                             @if (canEdit)
                                             {
                                                 <button type="button" class="secondary-action"
+                                                        @ref="completarConsultaRefs[consulta.Id]"
                                                         @onclick="() => AbrirModalConsultaParaCompletar(consulta)">
                                                     Completar consulta
                                                 </button>
@@ -550,6 +686,32 @@
                                                     Cerrar consulta
                                                 </button>
                                             }
+                                            @if (canEdit || canCreateConsulta)
+                                            {
+                                                <button type="button" class="danger-action"
+                                                        @onclick="() => CancelarConsultaAsync(consulta.Id)"
+                                                        disabled="@cancelandoConsulta">
+                                                    Cancelar consulta
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                    @if (canCreateTratamiento)
+                                    {
+                                        <div class="consultation-actions">
+                                            <a class="secondary-action"
+                                               href="/tratamientos?paciente=@model.PacienteId&consulta=@consulta.Id">
+                                                Registrar tratamiento
+                                            </a>
+                                        </div>
+                                    }
+                                    @if (canViewOdontograma)
+                                    {
+                                        <div class="consultation-actions">
+                                            <a class="secondary-action"
+                                               href="/odontograma?paciente=@model.PacienteId&consulta=@consulta.Id">
+                                                Abrir odontograma de esta consulta
+                                            </a>
                                         </div>
                                     }
                                 </div>
@@ -610,8 +772,23 @@
                     </div>
 
                     <div class="form-group">
+                        <label class="form-label" for="consulta-no-requiere-tratamiento">
+                            <input id="consulta-no-requiere-tratamiento"
+                                   type="checkbox"
+                                   checked="@consultaForm.NoRequiereTratamiento"
+                                   @onchange="CambiarDecisionTratamiento" />
+                            No requiere tratamiento
+                        </label>
+                    </div>
+
+                    <div class="form-group">
                         <label class="form-label" for="consulta-plan">Plan de tratamiento</label>
-                        <textarea id="consulta-plan" class="form-control" rows="2" @bind="consultaForm.PlanTratamiento" placeholder="Opcional"></textarea>
+                        <textarea id="consulta-plan"
+                                  class="form-control"
+                                  rows="2"
+                                  @bind="consultaForm.PlanTratamiento"
+                                  disabled="@consultaForm.NoRequiereTratamiento"
+                                  placeholder="Opcional"></textarea>
                         <ValidationMessage For="@(() => consultaForm.PlanTratamiento)" />
                     </div>
 
@@ -633,6 +810,38 @@
     </div>
 }
 
+@if (mostrarModalAddendum)
+{
+    <div class="modal-backdrop">
+        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addendum-modal-title">
+            <div class="modal-header">
+                <h3 class="modal-title" id="addendum-modal-title">Agregar enmienda</h3>
+                <button type="button" class="modal-close-btn" @onclick="CerrarModalAddendum" aria-label="Cerrar">&times;</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(errorAddendum))
+            {
+                <div class="alert-error" role="alert">@errorAddendum</div>
+            }
+            <div class="modal-body">
+                <p class="addendum-notice">La consulta original no se modificará. La enmienda quedará registrada con tu usuario y fecha.</p>
+                <label class="form-group">
+                    <span class="form-label">Texto de la enmienda</span>
+                    <textarea class="form-control" rows="5" maxlength="2000"
+                              @bind="textoAddendum" @bind:event="oninput"></textarea>
+                    <small>@textoAddendum.Length / 2000</small>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="secondary-action" @onclick="CerrarModalAddendum">Cancelar</button>
+                <button type="button" class="primary-action" @onclick="GuardarAddendumAsync"
+                        disabled="@guardandoAddendum">
+                    @(guardandoAddendum ? "Guardando..." : "Guardar enmienda")
+                </button>
+            </div>
+        </section>
+    </div>
+}
+
 @code {
     // =========================================================================================
     // ESTADO DE LA PANTALLA  →  las variables que recuerdan lo que está pasando
@@ -641,8 +850,12 @@
     // El id del paciente que llega por la URL al abrir /historia-clinica/12.
     [Parameter] public int? PacienteId { get; set; }
 
+    [SupplyParameterFromQuery(Name = "consulta")]
+    public int? ConsultaDesdeUrl { get; set; }
+
     private readonly List<HistoriaClinicaPacienteDto> resultados = [];   // filas del panel de búsqueda
     private readonly HashSet<int> consultasAbiertas = [];                 // qué consultas están desplegadas
+    private readonly Dictionary<int, ElementReference> completarConsultaRefs = [];
     private HistoriaClinicaDto? model;                                    // la historia que se está viendo
     private int selectedPatientId;                                        // paciente elegido (0 = ninguno)
     private string searchTerm = string.Empty;                             // lo que hay escrito en la caja de búsqueda
@@ -652,6 +865,10 @@
     private bool saving;                                                  // ¿se está guardando?
     private bool canEdit;                                                 // ¿puede modificar datos clínicos? (permiso HistoriaClinica.Editar)
     private bool canCreateConsulta;                                       // ¿puede registrar/cerrar consultas? (permiso HistoriaClinica.Crear)
+    private bool canCreateTratamiento;
+    private bool canEditTratamiento;
+    private bool canViewPagos;
+    private bool canViewOdontograma;
     private bool datosInicialesCargados;                                  // para validar los permisos una sola vez
     private string tabActiva = "general";                                 // pestaña visible ahora mismo
     private string? seccionEditando;                                      // sección abierta para editar (null = todo en modo detalle)
@@ -665,7 +882,16 @@
     private List<OdontologoOptionDto> odontologos = [];                   // odontólogos para la lista desplegable
     private bool guardandoConsulta;                                       // ¿se está guardando una consulta?
     private bool cerrandoConsulta;                                        // ¿se está cerrando una consulta?
+    private bool cancelandoConsulta;
     private string? errorConsulta;                                        // mensaje rojo dentro de la ventana
+
+    private bool mostrarModalAddendum;
+    private bool guardandoAddendum;
+    private int consultaAddendumId;
+    private string textoAddendum = string.Empty;
+    private string? errorAddendum;
+    private bool subiendoAdjunto;
+    private bool eliminandoAdjunto;
 
     // --- Modo detalle / edición de la historia general ---
     // Las secciones se identifican con estos dos nombres para saber cuál está abierta.
@@ -732,6 +958,10 @@
                 canEdit = usuario.HasClaim(PermissionCatalog.ClaimType, "HistoriaClinica.Editar");
                 // El permiso del rol es lo que da acceso a registrar y cerrar consultas.
                 canCreateConsulta = usuario.HasClaim(PermissionCatalog.ClaimType, "HistoriaClinica.Crear");
+                canCreateTratamiento = usuario.HasClaim(PermissionCatalog.ClaimType, "Tratamientos.Crear");
+                canEditTratamiento = usuario.HasClaim(PermissionCatalog.ClaimType, "Tratamientos.Editar");
+                canViewPagos = usuario.HasClaim(PermissionCatalog.ClaimType, "Pagos.Ver");
+                canViewOdontograma = usuario.HasClaim(PermissionCatalog.ClaimType, "Odontograma.Ver");
                 usuarioId = usuario.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             }
             catch (Exception)
@@ -747,6 +977,8 @@
             selectedPatientId = PacienteId.Value;
             await LoadAsync();
         }
+
+        AbrirConsultaDesdeUrl();
 
         // Paso 3: ya se puede pintar la pantalla (se apaga el "Cargando...").
         loading = false;
@@ -826,7 +1058,7 @@
     /// Carga la historia clínica del paciente seleccionado (datos, antecedentes y consultas).
     /// Si todavía no hay paciente elegido (id 0) deja la pantalla vacía para que el usuario busque primero.
     /// </summary>
-    private async Task LoadAsync()
+    private async Task LoadAsync(int? consultaIdToKeepOpen = null)
     {
         // Al (re)cargar la historia siempre se vuelve al modo detalle: no se deja una sección
         // abierta para editar si se cambió de paciente o si se acaba de guardar.
@@ -852,9 +1084,20 @@
             // Paso 2: dejar abierta la primera consulta (la más reciente) para que no salga
             // todo cerrado al entrar; las demás quedan plegadas.
             consultasAbiertas.Clear();
+            completarConsultaRefs.Clear();
+            foreach (var consulta in model.Consultas)
+            {
+                completarConsultaRefs[consulta.Id] = default;
+            }
+
             if (model.Consultas.Count > 0)
             {
                 consultasAbiertas.Add(model.Consultas[0].Id);
+            }
+            if (consultaIdToKeepOpen.HasValue &&
+                model.Consultas.Any(consulta => consulta.Id == consultaIdToKeepOpen.Value))
+            {
+                consultasAbiertas.Add(consultaIdToKeepOpen.Value);
             }
         }
         catch (Exception)
@@ -995,7 +1238,8 @@
             Motivo = consulta.Motivo,
             Diagnostico = consulta.Diagnostico,
             PlanTratamiento = consulta.PlanTratamiento,
-            Observaciones = consulta.Observaciones
+            Observaciones = consulta.Observaciones,
+            NoRequiereTratamiento = consulta.NoRequiereTratamiento
         };
 
         // Paso 2: cargar los odontólogos (el tratante se puede corregir). No se preselecciona el
@@ -1117,6 +1361,38 @@
     /// </summary>
     private async Task CerrarConsultaAsync(int consultaId)
     {
+        var consulta = model?.Consultas.FirstOrDefault(item => item.Id == consultaId);
+        if (consulta is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(consulta.Diagnostico))
+        {
+            consultasAbiertas.Add(consultaId);
+            errorMessage = "Completa el diagnóstico antes de cerrar la consulta.";
+            tabActiva = "consultas";
+            await EnfocarCompletarConsultaAsync(consultaId);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(consulta.PlanTratamiento) && !consulta.NoRequiereTratamiento)
+        {
+            consultasAbiertas.Add(consultaId);
+            errorMessage = "Indica un plan de tratamiento o marca 'No requiere tratamiento' antes de cerrar.";
+            tabActiva = "consultas";
+            await EnfocarCompletarConsultaAsync(consultaId);
+            return;
+        }
+
+        var confirmado = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"Se cerrará la consulta.\nDiagnóstico: {consulta.Diagnostico}\nPlan: {(consulta.NoRequiereTratamiento ? "No requiere tratamiento" : consulta.PlanTratamiento)}\n\n¿Deseas continuar?");
+        if (!confirmado)
+        {
+            return;
+        }
+
         cerrandoConsulta = true;
         errorMessage = null;
         successMessage = null;
@@ -1142,6 +1418,242 @@
         {
             cerrandoConsulta = false;
         }
+    }
+
+    private async Task CancelarConsultaAsync(int consultaId)
+    {
+        var confirmado = await JS.InvokeAsync<bool>(
+            "confirm",
+            "¿Cancelar esta consulta clínica? Esta acción no se puede deshacer.");
+        if (!confirmado)
+        {
+            return;
+        }
+
+        cancelandoConsulta = true;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await HistoriaService.CancelarConsultaAsync(consultaId);
+            await LoadAsync();
+            tabActiva = "consultas";
+            successMessage = "La consulta se canceló correctamente.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (Exception)
+        {
+            errorMessage = "No fue posible cancelar la consulta.";
+        }
+        finally
+        {
+            cancelandoConsulta = false;
+        }
+    }
+
+    private void AbrirModalAddendum(ConsultaClinicaItemDto consulta)
+    {
+        if (!canEdit || consulta.Estado != EstadoConsulta.Cerrada)
+        {
+            return;
+        }
+
+        consultaAddendumId = consulta.Id;
+        textoAddendum = string.Empty;
+        errorAddendum = null;
+        mostrarModalAddendum = true;
+    }
+
+    private void CerrarModalAddendum()
+    {
+        if (guardandoAddendum)
+        {
+            return;
+        }
+
+        mostrarModalAddendum = false;
+        consultaAddendumId = 0;
+        textoAddendum = string.Empty;
+        errorAddendum = null;
+    }
+
+    private async Task GuardarAddendumAsync()
+    {
+        if (!canEdit || model is null || consultaAddendumId <= 0 || guardandoAddendum)
+        {
+            return;
+        }
+
+        guardandoAddendum = true;
+        errorAddendum = null;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await HistoriaService.AgregarAddendumAsync(consultaAddendumId, textoAddendum);
+            var consultaId = consultaAddendumId;
+            mostrarModalAddendum = false;
+            textoAddendum = string.Empty;
+            await LoadAsync(consultaId);
+            tabActiva = "consultas";
+            if (model is not null)
+            {
+                successMessage = "La enmienda se agregó sin modificar el contenido original de la consulta.";
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorAddendum = exception.Message;
+        }
+        finally
+        {
+            guardandoAddendum = false;
+        }
+    }
+
+    private async Task SubirAdjuntoAsync(int consultaId, InputFileChangeEventArgs args)
+    {
+        if (!canEdit || subiendoAdjunto)
+        {
+            return;
+        }
+
+        var archivo = args.File;
+        if (archivo.Size <= 0 || archivo.Size > ConsultaAdjuntoRules.TamanoMaximoBytes)
+        {
+            errorMessage = archivo.Size <= 0
+                ? "El archivo está vacío."
+                : "El archivo supera el límite de 10 MB.";
+            successMessage = null;
+            return;
+        }
+
+        subiendoAdjunto = true;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await using var contenido = archivo.OpenReadStream(ConsultaAdjuntoRules.TamanoMaximoBytes);
+            await HistoriaService.SubirAdjuntoAsync(
+                consultaId,
+                contenido,
+                archivo.Name,
+                archivo.ContentType,
+                archivo.Size);
+
+            await LoadAsync(consultaId);
+            tabActiva = "consultas";
+            if (model is not null)
+            {
+                successMessage = "El archivo se adjuntó a la consulta.";
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        catch (IOException)
+        {
+            errorMessage = "No se pudo leer el archivo o supera el límite de 10 MB.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            errorMessage = "No fue posible guardar el archivo en el almacenamiento privado.";
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Error inesperado al subir un adjunto a la consulta {ConsultaId}.", consultaId);
+            errorMessage = "Ocurrió un error inesperado al subir el archivo. Revisa el registro de la aplicación si vuelve a ocurrir.";
+        }
+        finally
+        {
+            subiendoAdjunto = false;
+        }
+    }
+
+    private async Task EliminarAdjuntoAsync(int consultaId, int adjuntoId)
+    {
+        if (!canEdit || eliminandoAdjunto)
+        {
+            return;
+        }
+
+        var confirmado = await JS.InvokeAsync<bool>(
+            "confirm",
+            "¿Eliminar este adjunto de la consulta? Esta acción no se puede deshacer.");
+        if (!confirmado)
+        {
+            return;
+        }
+
+        eliminandoAdjunto = true;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await HistoriaService.EliminarAdjuntoAsync(adjuntoId);
+            await LoadAsync(consultaId);
+            tabActiva = "consultas";
+            if (model is not null)
+            {
+                successMessage = "El adjunto se eliminó de la consulta.";
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            await LoadAsync(consultaId);
+            errorMessage = exception.Message;
+        }
+        catch (IOException)
+        {
+            await LoadAsync(consultaId);
+            errorMessage = "No fue posible eliminar el archivo privado.";
+        }
+        finally
+        {
+            eliminandoAdjunto = false;
+        }
+    }
+
+    private static string FormatoTamano(long tamanoBytes) =>
+        tamanoBytes switch
+        {
+            < 1024 => $"{tamanoBytes} B",
+            < 1024 * 1024 => $"{tamanoBytes / 1024d:N0} KB",
+            _ => $"{tamanoBytes / (1024d * 1024d):N1} MB"
+        };
+
+    private void CambiarDecisionTratamiento(ChangeEventArgs args)
+    {
+        consultaForm.NoRequiereTratamiento = args.Value is bool value && value;
+        if (consultaForm.NoRequiereTratamiento)
+        {
+            consultaForm.PlanTratamiento = null;
+        }
+    }
+
+    private async Task EnfocarCompletarConsultaAsync(int consultaId)
+    {
+        if (canEdit && completarConsultaRefs.TryGetValue(consultaId, out var botonCompletar))
+        {
+            await botonCompletar.FocusAsync();
+        }
+    }
+
+    private void AbrirConsultaDesdeUrl()
+    {
+        if (ConsultaDesdeUrl is not int consultaId || model is null ||
+            model.Consultas.All(consulta => consulta.Id != consultaId))
+        {
+            return;
+        }
+
+        tabActiva = "consultas";
+        consultasAbiertas.Clear();
+        consultasAbiertas.Add(consultaId);
     }
 
     // =========================================================================================

@@ -61,6 +61,45 @@ public sealed class HistoriaClinicaDto
 }
 
 /// <summary>
+/// Un tratamiento realizado que nació (o quedó asociado) a una consulta clínica.
+/// Se muestra dentro del detalle de la consulta para no perder la trazabilidad.
+/// </summary>
+public sealed record ConsultaTratamientoItemDto(
+    int Id,
+    string Nombre,
+    string? Pieza,
+    decimal Precio,
+    EstadoTratamiento Estado);
+
+public sealed record ConsultaOdontogramaCambioDto(
+    int PiezaDentalId,
+    string Pieza,
+    EstadoOdontograma EstadoAnterior,
+    EstadoOdontograma EstadoNuevo,
+    DateTime Fecha,
+    string Odontologo,
+    string? Observaciones);
+
+public sealed record ConsultaAddendumItemDto(
+    int Id,
+    string Texto,
+    DateTime Fecha,
+    string Usuario);
+
+public sealed record ConsultaAdjuntoItemDto(
+    int Id,
+    string NombreOriginal,
+    string TipoMime,
+    long TamanoBytes,
+    DateTime Fecha,
+    string Usuario);
+
+public sealed record ConsultaAdjuntoDescargaDto(
+    Stream Contenido,
+    string NombreOriginal,
+    string TipoMime);
+
+/// <summary>
 /// Una consulta clínica del paciente: cuándo fue, qué odontólogo la atendió y lo que se
 /// anotó (motivo, diagnóstico, plan de tratamiento y observaciones).
 /// </summary>
@@ -74,7 +113,12 @@ public sealed record ConsultaClinicaItemDto(
     string? PlanTratamiento,
     string? Observaciones,
     int? CitaId,
-    EstadoConsulta Estado);
+    EstadoConsulta Estado,
+    bool NoRequiereTratamiento,
+    IReadOnlyList<ConsultaTratamientoItemDto> Tratamientos,
+    IReadOnlyList<ConsultaOdontogramaCambioDto> CambiosOdontograma,
+    IReadOnlyList<ConsultaAddendumItemDto> Enmiendas,
+    IReadOnlyList<ConsultaAdjuntoItemDto> Adjuntos);
 
 /// <summary>
 /// Datos que el usuario escribe en la ventana "+ Nueva consulta": es lo que viaja de la
@@ -120,6 +164,12 @@ public sealed class ConsultaClinicaFormDto
     [StringLength(1000, ErrorMessage = "El plan de tratamiento no puede superar los 1000 caracteres.")]
     public string? PlanTratamiento { get; set; }
 
+    /// <summary>
+    /// Marca explícita de que el paciente no requiere tratamiento. Permite cerrar la consulta
+    /// aunque no haya un plan escrito.
+    /// </summary>
+    public bool NoRequiereTratamiento { get; set; }
+
     /// <summary>Notas adicionales de la consulta (opcional).</summary>
     [StringLength(1000, ErrorMessage = "Las observaciones no pueden superar los 1000 caracteres.")]
     public string? Observaciones { get; set; }
@@ -130,3 +180,16 @@ public sealed class ConsultaClinicaFormDto
 /// pintar la opción (su id y su nombre completo).
 /// </summary>
 public sealed record OdontologoOptionDto(int Id, string Nombre);
+
+/// <summary>
+/// Resumen clínico mínimo para mostrar alertas en los puntos de atención (cita, tratamiento,
+/// odontograma e historia). No carga consultas ni antecedentes completos: solo lo que un
+/// profesional necesita ver antes de atender.
+/// </summary>
+public sealed record AlertasClinicasDto(
+    int PacienteId,
+    string PacienteNombre,
+    string? Alergias,
+    string? Enfermedades,
+    string? Medicamentos,
+    bool TieneAlertas);

@@ -83,9 +83,24 @@ public sealed class HistoriaClinicaRepository(ApplicationDbContext dbContext) : 
     /// </summary>
     public Task<IReadOnlyList<ConsultaClinica>> GetConsultasAsync(int pacienteId, CancellationToken cancellationToken = default) =>
         dbContext.ConsultasClinicas.AsNoTracking()
+            .AsSplitQuery()
             // Include: trae también la fila del odontólogo relacionado, para poder mostrar su
             // nombre sin hacer una consulta extra por cada consulta.
             .Include(consultation => consultation.Odontologo)
+            // Los tratamientos realizados dentro de la consulta (con su catálogo y pieza) para
+            // mostrarlos en el detalle de la consulta sin consultas adicionales.
+            .Include(consultation => consultation.TratamientosRealizados)
+                .ThenInclude(tratamiento => tratamiento.Tratamiento)
+            .Include(consultation => consultation.TratamientosRealizados)
+                .ThenInclude(tratamiento => tratamiento.PiezaDental)
+            .Include(consultation => consultation.HistorialOdontograma)
+                .ThenInclude(history => history.PiezaDental)
+            .Include(consultation => consultation.HistorialOdontograma)
+                .ThenInclude(history => history.Odontologo)
+            .Include(consultation => consultation.Addendas)
+                .ThenInclude(addendum => addendum.Usuario)
+            .Include(consultation => consultation.Adjuntos)
+                .ThenInclude(attachment => attachment.Usuario)
             .Where(consultation => consultation.PacienteId == pacienteId)
             // Las más nuevas primero; si dos son del mismo día, la de Id mayor (la última
             // registrada) va primero.
@@ -104,6 +119,10 @@ public sealed class HistoriaClinicaRepository(ApplicationDbContext dbContext) : 
     public Task<ConsultaClinica?> GetConsultaAsync(int consultaId, CancellationToken cancellationToken = default) =>
         dbContext.ConsultasClinicas
             .FirstOrDefaultAsync(consultation => consultation.Id == consultaId, cancellationToken);
+
+    public Task<ConsultaAdjunto?> GetAdjuntoAsync(int adjuntoId, CancellationToken cancellationToken = default) =>
+        dbContext.ConsultasAdjuntos
+            .FirstOrDefaultAsync(attachment => attachment.Id == adjuntoId, cancellationToken);
 
     /// <summary>
     /// La consulta ligada a una cita (la que se creó al marcarla como atendida). Como solo se
@@ -158,6 +177,51 @@ public sealed class HistoriaClinicaRepository(ApplicationDbContext dbContext) : 
     public async Task AddConsultaAsync(ConsultaClinica consulta, CancellationToken cancellationToken = default) =>
         // Igual que AddAsync: la fila queda "en cola" hasta el SaveChangesAsync.
         await dbContext.ConsultasClinicas.AddAsync(consulta, cancellationToken);
+
+    public async Task AddAddendumWithAuditAsync(
+        ConsultaAddendum addendum,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.ConsultasAddendas.AddAsync(addendum, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        audit.EntidadId = addendum.Id;
+        await dbContext.RegistrosAuditoria.AddAsync(audit, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task AddAdjuntoWithAuditAsync(
+        ConsultaAdjunto adjunto,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.ConsultasAdjuntos.AddAsync(adjunto, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        audit.EntidadId = adjunto.Id;
+        await dbContext.RegistrosAuditoria.AddAsync(audit, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task RemoveAdjuntoWithAuditAsync(
+        ConsultaAdjunto adjunto,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        dbContext.ConsultasAdjuntos.Remove(adjunto);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        audit.EntidadId = adjunto.Id;
+        await dbContext.RegistrosAuditoria.AddAsync(audit, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Aplica en la base de datos todos los cambios que quedaron pendientes.

@@ -14,3 +14,10 @@ public sealed class OdontogramaPiezaDto
     public DateTime? FechaModificacion { get; init; }
     public string? Odontologo { get; init; }
 }
+
+public sealed record HistorialOdontogramaDto(
+    DateTime Fecha,
+    EstadoOdontograma EstadoAnterior,
+    EstadoOdontograma EstadoNuevo,
+    string Odontologo,
+    string? Observaciones);

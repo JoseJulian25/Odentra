@@ -54,6 +54,10 @@ public interface ITratamientoRepository
         int take,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<TratamientoRealizado>> GetRealizadosPacienteAsync(
+        int pacienteId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Obtiene un tratamiento realizado con sus relaciones (paciente, catálogo,
     /// odontólogo, pieza y pagos) para construir la pantalla de detalle.

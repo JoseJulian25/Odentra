@@ -10,6 +10,7 @@
 @using Odentra.UI.Formatting
 @inject ITratamientoService TratamientoService
 @inject IJSRuntime JS
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 @*
     PÁGINA PRINCIPAL DEL MÓDULO DE TRATAMIENTOS (ruta /tratamientos)
@@ -450,6 +451,13 @@
                         </div>
                     </div>
 
+                    @* Alertas del paciente elegido: se muestran antes de guardar el tratamiento
+                       para que el odontólogo confirme alergias, enfermedades y medicamentos. *@
+                    @if (realizadoForm.PacienteId > 0)
+                    {
+                        <AlertasClinicas PacienteId="realizadoForm.PacienteId" Compacta="true" />
+                    }
+
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label" for="realizado-tratamiento">Tratamiento del catálogo</label>
@@ -731,6 +739,18 @@
     // Cantidad de filas por página que se piden al servicio.
     private const int TamanoPagina = 10;
 
+    [SupplyParameterFromQuery(Name = "paciente")]
+    public int? PacienteDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "consulta")]
+    public int? ConsultaDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "pieza")]
+    public int? PiezaDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "realizado")]
+    public int? RealizadoDesdeUrl { get; set; }
+
     // ----- Estado de navegación y filtros -----
     private string pestanaActiva = "catalogo";
     private string busqueda = string.Empty;
@@ -770,9 +790,89 @@
     private TratamientoFormDto catalogoForm = new();
     private TratamientoRealizadoFormDto realizadoForm = new();
     private TratamientoRealizadoDetalleDto? detalle;
+    private bool puedeCrearTratamiento;
+    private string? queryProcesada;
 
     // Al cargar la página se muestra primero el catálogo.
-    protected override Task OnInitializedAsync() => CargarCatalogoAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        puedeCrearTratamiento = authenticationState.User.HasClaim(
+            PermissionCatalog.ClaimType,
+            "Tratamientos.Crear");
+        await CargarCatalogoAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var queryActual = $"{PacienteDesdeUrl}:{ConsultaDesdeUrl}:{PiezaDesdeUrl}:{RealizadoDesdeUrl}";
+        if (queryActual == queryProcesada)
+        {
+            return;
+        }
+
+        queryProcesada = queryActual;
+        if (!PacienteDesdeUrl.HasValue && !ConsultaDesdeUrl.HasValue &&
+            !PiezaDesdeUrl.HasValue && !RealizadoDesdeUrl.HasValue)
+        {
+            return;
+        }
+
+        pestanaActiva = "realizados";
+        if (RealizadoDesdeUrl is > 0)
+        {
+            await CargarRealizadosAsync(1);
+            await VerDetalleAsync(RealizadoDesdeUrl.Value);
+            return;
+        }
+
+        if (!puedeCrearTratamiento)
+        {
+            errorPagina = "No tienes permiso para registrar tratamientos.";
+            return;
+        }
+
+        if (PacienteDesdeUrl is not > 0)
+        {
+            errorPagina = "Se necesita un paciente para precargar el tratamiento.";
+            return;
+        }
+
+        await CargarRealizadosAsync(1);
+        await AbrirNuevoRealizadoAsync();
+        if (!mostrarModalRealizado)
+        {
+            return;
+        }
+
+        realizadoForm.PacienteId = PacienteDesdeUrl.Value;
+        consultasPaciente = (await TratamientoService.GetConsultasPacienteAsync(realizadoForm.PacienteId)).ToList();
+
+        if (ConsultaDesdeUrl is > 0)
+        {
+            var consulta = consultasPaciente.FirstOrDefault(item => item.Id == ConsultaDesdeUrl.Value);
+            if (consulta is null)
+            {
+                errorModal = "La consulta no pertenece al paciente seleccionado o ya no existe.";
+                return;
+            }
+
+            realizadoForm.ConsultaId = consulta.Id;
+            realizadoForm.OdontologoId = consulta.OdontologoId;
+            realizadoForm.Fecha = consulta.Fecha.Date;
+        }
+
+        if (PiezaDesdeUrl is > 0)
+        {
+            if (piezas.All(pieza => pieza.Id != PiezaDesdeUrl.Value))
+            {
+                errorModal = "La pieza dental indicada ya no existe.";
+                return;
+            }
+
+            realizadoForm.PiezaDentalId = PiezaDesdeUrl.Value;
+        }
+    }
 
     // Pacientes y tratamientos disponibles: los activos más el que ya estuviera seleccionado.
     private IEnumerable<PacienteOptionDto> PacientesFiltrados

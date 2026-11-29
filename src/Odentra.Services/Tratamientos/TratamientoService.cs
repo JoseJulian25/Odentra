@@ -208,6 +208,19 @@ public sealed class TratamientoService(
             tamano);
     }
 
+    public async Task<IReadOnlyList<TratamientoRealizadoListItemDto>> GetRealizadosPacienteAsync(
+        int pacienteId,
+        CancellationToken cancellationToken = default)
+    {
+        if (pacienteId <= 0)
+        {
+            return [];
+        }
+
+        var realizados = await repository.GetRealizadosPacienteAsync(pacienteId, cancellationToken);
+        return realizados.Select(ToRealizadoListItem).ToList();
+    }
+
     /// <summary>
     /// Detalle completo de un tratamiento realizado, con los totales financieros.
     /// Devuelve null si no existe.
@@ -395,6 +408,17 @@ public sealed class TratamientoService(
                 "No se puede cambiar el paciente de un tratamiento que ya tiene pagos registrados.");
         }
 
+        if (realizado.PlanesTratamientoItems.Count != 0 &&
+            (model.PacienteId != realizado.PacienteId ||
+             model.TratamientoId != realizado.TratamientoId ||
+             model.OdontologoId != realizado.OdontologoId ||
+             model.PiezaDentalId != realizado.PiezaDentalId ||
+             model.ConsultaId != realizado.ConsultaId))
+        {
+            throw new InvalidOperationException(
+                "No se pueden cambiar los datos de origen de un tratamiento creado desde un plan.");
+        }
+
         var paciente = await repository.GetPacienteAsync(model.PacienteId, cancellationToken)
             ?? throw new InvalidOperationException("El paciente seleccionado no existe.");
 
@@ -484,6 +508,7 @@ public sealed class TratamientoService(
         }
 
         realizado.Estado = EstadoTratamiento.Cancelado;
+        SincronizarPlan(realizado, EstadoPlanItem.Cancelado);
 
         await ExecuteInTransactionAsync(async () =>
         {
@@ -511,6 +536,7 @@ public sealed class TratamientoService(
         }
 
         realizado.Estado = EstadoTratamiento.Completado;
+        SincronizarPlan(realizado, EstadoPlanItem.Completado);
         await GuardarCambioEstadoAsync(realizado, "Marcó como completado", cancellationToken);
     }
 
@@ -525,7 +551,14 @@ public sealed class TratamientoService(
             throw new InvalidOperationException("Solo un tratamiento completado se puede reabrir.");
         }
 
+        if (realizado.PlanesTratamientoItems.Any(item =>
+                item.PlanTratamiento.Estado == EstadoPlanTratamiento.Cancelado))
+        {
+            throw new InvalidOperationException("No se puede reabrir un tratamiento de un plan cancelado.");
+        }
+
         realizado.Estado = EstadoTratamiento.EnProceso;
+        SincronizarPlan(realizado, EstadoPlanItem.EnProceso);
         await GuardarCambioEstadoAsync(realizado, "Reabrió", cancellationToken);
     }
 
@@ -563,7 +596,8 @@ public sealed class TratamientoService(
             .Select(consulta => new ConsultaOptionDto(
                 consulta.Id,
                 consulta.Fecha,
-                string.IsNullOrWhiteSpace(consulta.Motivo) ? "Sin motivo" : consulta.Motivo))
+                string.IsNullOrWhiteSpace(consulta.Motivo) ? "Sin motivo" : consulta.Motivo,
+                consulta.OdontologoId))
             .ToList();
     }
 
@@ -643,6 +677,28 @@ public sealed class TratamientoService(
                 $"{accion} el tratamiento '{realizado.Tratamiento.Nombre}' de {NombreCompleto(realizado.Paciente)}.",
                 cancellationToken);
         }, cancellationToken);
+    }
+
+    private static void SincronizarPlan(TratamientoRealizado realizado, EstadoPlanItem estadoItem)
+    {
+        foreach (var item in realizado.PlanesTratamientoItems)
+        {
+            item.Estado = estadoItem;
+            var plan = item.PlanTratamiento;
+            plan.FechaModificacion = DateTime.UtcNow;
+
+            if (estadoItem == EstadoPlanItem.EnProceso)
+            {
+                plan.Estado = EstadoPlanTratamiento.EnEjecucion;
+            }
+            else if (plan.Estado != EstadoPlanTratamiento.Cancelado &&
+                     plan.Items.Count > 0 &&
+                     plan.Items.All(planItem =>
+                         planItem.Estado is EstadoPlanItem.Completado or EstadoPlanItem.Cancelado))
+            {
+                plan.Estado = EstadoPlanTratamiento.Completado;
+            }
+        }
     }
 
     private async Task<bool> EsAdministradorAsync(CancellationToken cancellationToken)

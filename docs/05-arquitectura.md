@@ -476,6 +476,30 @@ Los reportes iniciales serán:
 
 Los reportes no serán tratados como entidades persistentes.
 
+En la implementación, `ReporteService` consulta los datos mediante
+`IReporteRepository` (solo lectura) y devuelve el resultado listo para la
+pantalla.
+
+La exportación a PDF usa `ReportePdfService`, que reutiliza el mismo
+`ReporteResultadoDto` y lo dibuja con QuestPDF. La descarga se expone en el
+endpoint `GET /reportes/pdf`, protegido con la política `Reportes.Ver`:
+
+```text
+ReportePage
+     ↓
+ReporteService ──────────────┐
+     ↓                       │
+IReporteRepository           │ mismo resultado
+     ↓                       │
+SQL Server                   │
+                             ▼
+                    ReportePdfService
+                             ↓
+                       QuestPDF
+                             ↓
+                     Documento PDF
+```
+
 ---
 
 # 20. Manejo de errores

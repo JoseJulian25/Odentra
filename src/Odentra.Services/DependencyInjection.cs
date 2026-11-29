@@ -11,6 +11,7 @@ using Odentra.Services.Odontograma;
 using Odentra.Services.Citas;
 using Odentra.Services.Configuracion;
 using Odentra.Services.Dashboard;
+using Odentra.Services.Expedientes;
 using Odentra.Services.Odontologos;
 using Odentra.Services.Pacientes;
 using Odentra.Services.Pagos;
@@ -20,6 +21,8 @@ using Odentra.Services.Usuarios;
 using Odentra.Services.Auditoria;
 using Odentra.Services.Reportes;
 using Odentra.Services.Tratamientos;
+using Odentra.Services.Pendientes;
+using Odentra.Services.PlanesTratamiento;
 
 namespace Odentra.Services;
 
@@ -111,7 +114,12 @@ public static class DependencyInjection
         services.AddScoped<IPagoService, PagoService>();
         services.AddScoped<IHistoriaClinicaRepository, HistoriaClinicaRepository>();
         services.AddScoped<IHistoriaClinicaService, HistoriaClinicaService>();
-        services.AddScoped<ITratamientoService, TratamientoService>();
+        services.AddScoped<IExpedienteRepository, ExpedienteRepository>();
+        services.AddScoped<IExpedienteService, ExpedienteService>();
+        services.AddScoped<IPendientesClinicosRepository, PendientesClinicosRepository>();
+        services.AddScoped<IPendientesClinicosService, PendientesClinicosService>();
+        services.AddScoped<IPlanTratamientoRepository, PlanTratamientoRepository>();
+        services.AddScoped<IPlanTratamientoService, PlanTratamientoService>();
         services.AddScoped<IReporteRepository, ReporteRepository>();
         services.AddScoped<IReporteService, ReporteService>();
         services.AddScoped<IReportePdfService, ReportePdfService>();

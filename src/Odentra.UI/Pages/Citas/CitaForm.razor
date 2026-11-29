@@ -214,6 +214,22 @@
     [Parameter]
     public int? Id { get; set; }
 
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "paciente")]
+    public int? PacienteDesdeUrl { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "odontologo")]
+    public int? OdontologoDesdeUrl { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "fecha")]
+    public DateOnly? FechaDesdeUrl { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "motivo")]
+    public string? MotivoDesdeUrl { get; set; }
+
     private CitaFormDto model = new();
     private List<PacienteListItemDto> pacientes = [];
     private List<OdontologoListItemDto> odontologos = [];
@@ -401,14 +417,25 @@
             }
             else
             {
-                // Una nueva cita puede agendarse cualquier día
-                var defaultDate = DateOnly.FromDateTime(DateTime.Now);
+                var hoy = DateOnly.FromDateTime(DateTime.Today);
+                var defaultDate = FechaDesdeUrl is DateOnly fechaOriginal
+                    ? fechaOriginal <= hoy ? hoy.AddDays(1) : fechaOriginal
+                    : hoy;
 
                 model = new CitaFormDto
                 {
+                    PacienteId = PacienteDesdeUrl is int pacienteId &&
+                                 pacientes.Any(paciente => paciente.Id == pacienteId)
+                        ? pacienteId
+                        : 0,
+                    OdontologoId = OdontologoDesdeUrl is int odontologoId &&
+                                   odontologos.Any(odontologo => odontologo.Id == odontologoId)
+                        ? odontologoId
+                        : 0,
                     Fecha = defaultDate,
                     HoraInicio = new TimeOnly(8, 0),
                     HoraFin = new TimeOnly(8, 30),
+                    Motivo = string.IsNullOrWhiteSpace(MotivoDesdeUrl) ? null : MotivoDesdeUrl.Trim(),
                     Estado = EstadoCita.Programada
                 };
 

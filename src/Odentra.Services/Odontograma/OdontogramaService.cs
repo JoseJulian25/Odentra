@@ -86,6 +86,32 @@ public sealed class OdontogramaService(
             .ToList();
     }
 
+    public async Task<IReadOnlyList<HistorialOdontogramaDto>> GetHistoryByPieceAsync(
+        int pacienteId,
+        int piezaDentalId,
+        CancellationToken cancellationToken = default)
+    {
+        if (pacienteId <= 0 || piezaDentalId <= 0)
+        {
+            return [];
+        }
+
+        var history = await repository.GetHistoryByPieceAsync(
+            pacienteId,
+            piezaDentalId,
+            cantidad: 10,
+            cancellationToken: cancellationToken);
+
+        return history
+            .Select(item => new HistorialOdontogramaDto(
+                item.Fecha,
+                item.EstadoAnterior,
+                item.EstadoNuevo,
+                $"{item.Odontologo.Nombres} {item.Odontologo.Apellidos}".Trim(),
+                item.Observaciones))
+            .ToList();
+    }
+
     // =========================================================================================
     // 3) GUARDAR EL ESTADO DE UNA PIEZA  →  cuando el odontólogo hace clic en un diente
     // =========================================================================================
@@ -95,17 +121,58 @@ public sealed class OdontogramaService(
     /// Si es la primera vez que se toca esa pieza, crea el registro; si ya existía, lo actualiza.
     /// Deja el movimiento anotado en la auditoría.
     /// </summary>
-    public async Task SaveAsync(int pacienteId, int piezaDentalId, EstadoOdontograma estado, string? observaciones, string userId, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(
+        int pacienteId,
+        int piezaDentalId,
+        EstadoOdontograma estado,
+        string? observaciones,
+        string userId,
+        CancellationToken cancellationToken = default,
+        int? consultaId = null)
     {
+        if (pacienteId <= 0 || piezaDentalId <= 0)
+        {
+            throw new InvalidOperationException("Selecciona un paciente y una pieza dental válidos.");
+        }
+        if (!Enum.IsDefined(estado))
+        {
+            throw new InvalidOperationException("El estado seleccionado no es válido.");
+        }
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new InvalidOperationException("No se pudo identificar al usuario actual.");
+        }
+
         // Paso 1: saber QUÉ odontólogo es el usuario que está en sesión (queda guardado como
         // el responsable del cambio). Si su usuario no está ligado a un odontólogo, se corta.
         var odontologoId = await repository.GetOdontologoIdByUserAsync(userId, cancellationToken)
             ?? throw new InvalidOperationException("El usuario actual no está asociado a un odontólogo.");
 
-        // Paso 2: buscar si ya existe un registro de esa pieza para ese paciente.
-        var record = await repository.GetRecordAsync(pacienteId, piezaDentalId, cancellationToken);
+        var paciente = await pacienteRepository.GetByIdAsync(pacienteId, cancellationToken)
+            ?? throw new InvalidOperationException("El paciente seleccionado no existe.");
+        if (paciente.Estado != EstadoRegistro.Activo)
+        {
+            throw new InvalidOperationException("No se puede actualizar el odontograma de un paciente inactivo.");
+        }
 
-        // Paso 3: si no existe, se crea la fila nueva (primera vez que se toca la pieza).
+        var piezas = await repository.GetPiecesAsync(cancellationToken);
+        var pieza = piezas.FirstOrDefault(item => item.Id == piezaDentalId)
+            ?? throw new InvalidOperationException("La pieza dental seleccionada no existe.");
+
+        if (consultaId.HasValue &&
+            !await repository.ConsultaPerteneceAPacienteAsync(consultaId.Value, pacienteId, cancellationToken))
+        {
+            throw new InvalidOperationException("La consulta seleccionada no pertenece al paciente.");
+        }
+
+        // Buscar el estado anterior antes de modificar el registro actual.
+        var record = await repository.GetRecordAsync(pacienteId, piezaDentalId, cancellationToken);
+        var estadoAnterior = record?.Estado ?? EstadoOdontograma.Sano;
+        var nombrePaciente = $"{paciente.Nombres} {paciente.Apellidos}".Trim();
+        var fecha = DateTime.UtcNow;
+        var observacionesNormalizadas = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim();
+
+        // Si no existe, es el primer registro de la pieza para este paciente.
         if (record is null)
         {
             record = new RegistroOdontograma
@@ -117,34 +184,33 @@ public sealed class OdontogramaService(
             await repository.AddAsync(record, cancellationToken);
         }
 
-        // Paso 4: escribir los datos nuevos en la fila (sirve igual para la nueva y para la
-        // que ya existía). Las observaciones vacías se guardan como null.
         record.Estado = estado;
-        record.Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim();
+        record.Observaciones = observacionesNormalizadas;
         record.OdontologoId = odontologoId;
-        record.FechaModificacion = DateTime.UtcNow;
+        record.FechaModificacion = fecha;
 
-        // Paso 5: conseguir los nombres para el texto de la auditoría (paciente y pieza).
-        var paciente = await pacienteRepository.GetByIdAsync(pacienteId, cancellationToken);
-        var pieza = (await repository.GetPiecesAsync(cancellationToken)).FirstOrDefault(item => item.Id == piezaDentalId);
-
-        // Si por alguna razón no se encuentra el nombre, se usa el id para que el texto
-        // de auditoría nunca quede vacío.
-        var nombrePaciente = paciente is null
-            ? $"paciente {pacienteId}"
-            : $"{paciente.Nombres} {paciente.Apellidos}".Trim();
-        var numeroPieza = string.IsNullOrWhiteSpace(pieza?.NumeroFDI) ? piezaDentalId.ToString() : pieza!.NumeroFDI;
-
-        // Paso 6: guardar el registro y la auditoría JUNTOS en una sola operación.
-        // Así queda la garantía de que, si algo falla, no se guarda el cambio sin su rastro.
-        await repository.SaveChangesWithAuditAsync(new RegistroAuditoria
-        {
-            UsuarioId = userId,
-            Accion = "Modificó",
-            Modulo = "Odontograma",
-            Entidad = nameof(RegistroOdontograma),
-            EntidadId = record.Id,
-            Descripcion = $"Actualizó la pieza dental {numeroPieza} del paciente {nombrePaciente}."
-        }, cancellationToken);
+        await repository.SaveChangesWithAuditAsync(
+            record,
+            new HistorialOdontograma
+            {
+                PacienteId = pacienteId,
+                PiezaDentalId = piezaDentalId,
+                EstadoAnterior = estadoAnterior,
+                EstadoNuevo = estado,
+                Observaciones = observacionesNormalizadas,
+                OdontologoId = odontologoId,
+                ConsultaId = consultaId,
+                Fecha = fecha
+            },
+            new RegistroAuditoria
+            {
+                UsuarioId = userId,
+                Accion = "Modificó",
+                Modulo = "Odontograma",
+                Entidad = nameof(RegistroOdontograma),
+                Descripcion = $"Actualizó la pieza dental {pieza.NumeroFDI} del paciente {nombrePaciente} " +
+                              $"({estadoAnterior} → {estado})."
+            },
+            cancellationToken);
     }
 }

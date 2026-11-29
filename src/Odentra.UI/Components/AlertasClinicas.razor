@@ -1,0 +1,117 @@
+@using Odentra.Services.HistoriasClinicas
+@using Odentra.Services.HistoriasClinicas.DTOs
+@inject IHistoriaClinicaService HistoriaService
+
+@* ============================================================================
+   COMPONENTE: Alertas clínicas
+
+   Muestra un aviso con las alergias, enfermedades y medicamentos del paciente
+   en los lugares donde se le atiende (cita, tratamiento, odontograma e historia).
+   No pinta nada si el paciente no tiene alertas registradas.
+
+   Parámetros:
+     - PacienteId: paciente cuyas alertas se quieren mostrar.
+     - Compacta:   versión reducida para espacios estrechos (odontograma).
+   ============================================================================ *@
+
+@if (errorCarga)
+{
+    <aside class="clinical-alerts clinical-alerts-error" role="status" aria-label="No se pudieron cargar las alertas clínicas">
+        <span class="clinical-alerts-icon" aria-hidden="true">!</span>
+        <div class="clinical-alerts-body">
+            <strong>No se pudieron cargar las alertas clínicas</strong>
+            <span class="clinical-alerts-error-text">Revisa la historia clínica del paciente antes de continuar.</span>
+        </div>
+    </aside>
+}
+else if (alertas?.TieneAlertas == true)
+{
+    <aside class="clinical-alerts @(Compacta ? "is-compact" : "")"
+           role="alert"
+           aria-label="Alertas clínicas del paciente">
+        <span class="clinical-alerts-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <path d="M12 9v4" />
+                <path d="M12 17h.01" />
+            </svg>
+        </span>
+
+        <div class="clinical-alerts-body">
+            <div class="clinical-alerts-heading">
+                <strong>Alertas clínicas</strong>
+                <span class="clinical-alerts-patient">@alertas.PacienteNombre</span>
+            </div>
+
+            <div class="clinical-alerts-grid">
+                @if (!string.IsNullOrWhiteSpace(alertas.Alergias))
+                {
+                    <div class="clinical-alert-item is-allergy">
+                        <span class="clinical-alert-label">Alergias</span>
+                        <span class="clinical-alert-value">@alertas.Alergias</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(alertas.Enfermedades))
+                {
+                    <div class="clinical-alert-item is-disease">
+                        <span class="clinical-alert-label">Enfermedades</span>
+                        <span class="clinical-alert-value">@alertas.Enfermedades</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(alertas.Medicamentos))
+                {
+                    <div class="clinical-alert-item is-medication">
+                        <span class="clinical-alert-label">Medicamentos</span>
+                        <span class="clinical-alert-value">@alertas.Medicamentos</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </aside>
+}
+
+@code {
+    private AlertasClinicasDto? alertas;
+    private bool errorCarga;
+    private int pacienteCargado;
+
+    /// <summary>Paciente cuyas alertas se muestran.</summary>
+    [Parameter, EditorRequired]
+    public int PacienteId { get; set; }
+
+    /// <summary>Versión reducida para espacios estrechos (por ejemplo, el odontograma).</summary>
+    [Parameter]
+    public bool Compacta { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Si el paciente no cambió, no se vuelve a consultar la base de datos.
+        if (PacienteId == pacienteCargado)
+        {
+            return;
+        }
+
+        pacienteCargado = PacienteId;
+        alertas = null;
+        errorCarga = false;
+
+        if (PacienteId <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            alertas = await HistoriaService.GetAlertasClinicasAsync(PacienteId);
+        }
+        catch (Exception)
+        {
+            // Una alerta no debe romper la pantalla donde se atiende al paciente.
+            // Se avisa de forma discreta para que el profesional consulte la historia.
+            errorCarga = true;
+        }
+    }
+}

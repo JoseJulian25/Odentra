@@ -1,6 +1,7 @@
 using Odentra.Data.Entities;
 using Odentra.Data.Repositories;
 using Odentra.Services.Auditoria;
+using Odentra.Services.Autenticacion;
 using Odentra.Services.HistoriasClinicas.DTOs;
 
 namespace Odentra.Services.HistoriasClinicas;
@@ -37,7 +38,9 @@ namespace Odentra.Services.HistoriasClinicas;
 /// </summary>
 public sealed class HistoriaClinicaService(
     IHistoriaClinicaRepository repository,
-    IAuditoriaService auditoriaService) : IHistoriaClinicaService
+    IAuditoriaService auditoriaService,
+    ICurrentUserService currentUserService,
+    IConsultaAdjuntoStorage adjuntoStorage) : IHistoriaClinicaService
 {
     // =========================================================================================
     // 1) BUSCAR / LISTAR PACIENTES  →  alimenta el panel de búsqueda de la izquierda
@@ -129,9 +132,88 @@ public sealed class HistoriaClinicaService(
                     consulta.PlanTratamiento,
                     consulta.Observaciones,
                     consulta.CitaId,
-                    consulta.Estado))
+                    consulta.Estado,
+                    consulta.NoRequiereTratamiento,
+                    consulta.TratamientosRealizados
+                        .OrderBy(tratamiento => tratamiento.Id)
+                        .Select(tratamiento => new ConsultaTratamientoItemDto(
+                            tratamiento.Id,
+                            tratamiento.Tratamiento.Nombre,
+                            tratamiento.PiezaDental is null
+                                ? null
+                                : $"{tratamiento.PiezaDental.NumeroFDI} — {tratamiento.PiezaDental.Nombre}",
+                            tratamiento.Precio,
+                            tratamiento.Estado))
+                        .ToList(),
+                    consulta.HistorialOdontograma
+                        .OrderBy(history => history.Fecha)
+                        .ThenBy(history => history.Id)
+                        .Select(history => new ConsultaOdontogramaCambioDto(
+                            history.PiezaDentalId,
+                            $"{history.PiezaDental.NumeroFDI} — {history.PiezaDental.Nombre}",
+                            history.EstadoAnterior,
+                            history.EstadoNuevo,
+                            history.Fecha,
+                            $"{history.Odontologo.Nombres} {history.Odontologo.Apellidos}".Trim(),
+                            history.Observaciones))
+                        .ToList(),
+                    consulta.Addendas
+                        .OrderBy(addendum => addendum.Fecha)
+                        .ThenBy(addendum => addendum.Id)
+                        .Select(addendum => new ConsultaAddendumItemDto(
+                            addendum.Id,
+                            addendum.Texto,
+                            addendum.Fecha,
+                            addendum.Usuario.Nombre))
+                        .ToList(),
+                    consulta.Adjuntos
+                        .OrderByDescending(attachment => attachment.Fecha)
+                        .ThenByDescending(attachment => attachment.Id)
+                        .Select(attachment => new ConsultaAdjuntoItemDto(
+                            attachment.Id,
+                            attachment.NombreOriginal,
+                            attachment.TipoMime,
+                            attachment.TamanoBytes,
+                            attachment.Fecha,
+                            attachment.Usuario.Nombre))
+                        .ToList()))
                 .ToList()
         };
+    }
+
+    /// <summary>
+    /// Resumen de alertas clínicas del paciente para los puntos de atención.
+    /// Es una consulta liviana: no trae consultas ni antecedentes completos, solo los tres
+    /// datos que deben estar visibles antes de atender (alergias, enfermedades y medicamentos).
+    /// </summary>
+    public async Task<AlertasClinicasDto?> GetAlertasClinicasAsync(
+        int pacienteId,
+        CancellationToken cancellationToken = default)
+    {
+        // Paso 1: confirmar que el paciente existe. Si no, la pantalla no muestra nada.
+        var patient = await repository.GetPatientAsync(pacienteId, cancellationToken);
+        if (patient is null)
+        {
+            return null;
+        }
+
+        // Paso 2: traer la fila clínica. Puede no existir todavía; en ese caso no hay alertas.
+        var historia = await repository.GetByPatientAsync(pacienteId, cancellationToken);
+
+        var alergias = historia?.Alergias;
+        var enfermedades = historia?.Enfermedades;
+        var medicamentos = historia?.Medicamentos;
+
+        // Paso 3: armar el resumen. "TieneAlertas" evita que la UI pinte un banner vacío.
+        return new AlertasClinicasDto(
+            patient.Id,
+            $"{patient.Nombres} {patient.Apellidos}".Trim(),
+            alergias,
+            enfermedades,
+            medicamentos,
+            !string.IsNullOrWhiteSpace(alergias)
+                || !string.IsNullOrWhiteSpace(enfermedades)
+                || !string.IsNullOrWhiteSpace(medicamentos));
     }
 
     // =========================================================================================
@@ -284,6 +366,7 @@ public sealed class HistoriaClinicaService(
             Motivo = Normalize(model.Motivo),
             Diagnostico = Normalize(model.Diagnostico),
             PlanTratamiento = Normalize(model.PlanTratamiento),
+            NoRequiereTratamiento = model.NoRequiereTratamiento,
             Observaciones = Normalize(model.Observaciones),
             Estado = EstadoConsulta.Abierta
         };
@@ -342,6 +425,7 @@ public sealed class HistoriaClinicaService(
         consulta.Motivo = Normalize(model.Motivo);
         consulta.Diagnostico = Normalize(model.Diagnostico);
         consulta.PlanTratamiento = Normalize(model.PlanTratamiento);
+        consulta.NoRequiereTratamiento = model.NoRequiereTratamiento;
         consulta.Observaciones = Normalize(model.Observaciones);
 
         // Paso 6: guardar.
@@ -437,11 +521,30 @@ public sealed class HistoriaClinicaService(
             return;
         }
 
-        // Paso 3: cambiar el estado y guardar.
+        // Paso 3: una consulta cancelada es un registro anulado: no puede "cerrarse".
+        if (consulta.Estado == EstadoConsulta.Cancelada)
+        {
+            throw new InvalidOperationException("Una consulta cancelada no se puede cerrar.");
+        }
+
+        // Paso 4: no se cierra una consulta vacía. Debe tener diagnóstico y, o bien un plan de
+        // tratamiento, o la decisión explícita de que el paciente no requiere tratamiento.
+        if (string.IsNullOrWhiteSpace(consulta.Diagnostico))
+        {
+            throw new InvalidOperationException("No se puede cerrar una consulta sin diagnóstico.");
+        }
+
+        if (string.IsNullOrWhiteSpace(consulta.PlanTratamiento) && !consulta.NoRequiereTratamiento)
+        {
+            throw new InvalidOperationException(
+                "Indica un plan de tratamiento o marca 'No requiere tratamiento' antes de cerrar.");
+        }
+
+        // Paso 5: cambiar el estado y guardar.
         consulta.Estado = EstadoConsulta.Cerrada;
         await repository.SaveChangesAsync(cancellationToken);
 
-        // Paso 4: dejar el rastro en la auditoría.
+        // Paso 6: dejar el rastro en la auditoría.
         await auditoriaService.RegistrarAsync(
             "Modificó",
             "Historia Clínica",
@@ -449,6 +552,256 @@ public sealed class HistoriaClinicaService(
             consulta.Id,
             "Cerró una consulta clínica.",
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Cancela una consulta clínica que sigue Abierta. Se usa para anular una consulta creada
+    /// por error o que ya no aplica. Una consulta cerrada no se cancela y una ya cancelada no
+    /// se vuelve a tocar. Deja el cambio anotado en la auditoría.
+    /// </summary>
+    public async Task CancelarConsultaAsync(int consultaId, CancellationToken cancellationToken = default)
+    {
+        // Paso 1: buscar la consulta.
+        var consulta = await repository.GetConsultaAsync(consultaId, cancellationToken)
+            ?? throw new InvalidOperationException("La consulta no existe.");
+
+        // Paso 2: una consulta cerrada es un registro clínico consolidado: no se cancela.
+        if (consulta.Estado == EstadoConsulta.Cerrada)
+        {
+            throw new InvalidOperationException("Una consulta cerrada no se puede cancelar.");
+        }
+
+        // Paso 3: si ya estaba cancelada, no hay nada que hacer.
+        if (consulta.Estado == EstadoConsulta.Cancelada)
+        {
+            return;
+        }
+
+        // Paso 4: cambiar el estado y guardar.
+        consulta.Estado = EstadoConsulta.Cancelada;
+        await repository.SaveChangesAsync(cancellationToken);
+
+        // Paso 5: dejar el rastro en la auditoría.
+        await auditoriaService.RegistrarAsync(
+            "Canceló",
+            "Historia Clínica",
+            nameof(ConsultaClinica),
+            consulta.Id,
+            "Canceló una consulta clínica.",
+            cancellationToken);
+    }
+
+    public async Task AgregarAddendumAsync(
+        int consultaId,
+        string texto,
+        CancellationToken cancellationToken = default)
+    {
+        var textoNormalizado = texto?.Trim();
+        if (string.IsNullOrWhiteSpace(textoNormalizado))
+        {
+            throw new InvalidOperationException("Escribe el texto de la enmienda.");
+        }
+        if (textoNormalizado.Length > 2000)
+        {
+            throw new InvalidOperationException("La enmienda no puede superar los 2000 caracteres.");
+        }
+
+        var consulta = await repository.GetConsultaAsync(consultaId, cancellationToken)
+            ?? throw new InvalidOperationException("La consulta no existe.");
+        if (consulta.Estado != EstadoConsulta.Cerrada)
+        {
+            throw new InvalidOperationException("Solo se pueden agregar enmiendas a consultas cerradas.");
+        }
+
+        var usuarioId = currentUserService.UsuarioId;
+        if (string.IsNullOrWhiteSpace(usuarioId))
+        {
+            throw new InvalidOperationException("No se pudo identificar al usuario actual.");
+        }
+
+        await repository.AddAddendumWithAuditAsync(
+            new ConsultaAddendum
+            {
+                ConsultaClinicaId = consultaId,
+                Texto = textoNormalizado,
+                Fecha = DateTime.UtcNow,
+                UsuarioId = usuarioId
+            },
+            new RegistroAuditoria
+            {
+                UsuarioId = usuarioId,
+                FechaHora = DateTime.UtcNow,
+                Accion = "Agregó",
+                Modulo = "Historia Clínica",
+                Entidad = nameof(ConsultaAddendum),
+                Descripcion = "Agregó una enmienda a una consulta clínica."
+            },
+            cancellationToken);
+    }
+
+    public async Task SubirAdjuntoAsync(
+        int consultaId,
+        Stream contenido,
+        string nombre,
+        string tipoMime,
+        long tamano,
+        CancellationToken cancellationToken = default)
+    {
+        if (consultaId <= 0)
+        {
+            throw new InvalidOperationException("La consulta seleccionada no es válida.");
+        }
+        if (contenido is null || !contenido.CanRead)
+        {
+            throw new InvalidOperationException("No se pudo leer el archivo seleccionado.");
+        }
+        if (tamano <= 0 || tamano > ConsultaAdjuntoRules.TamanoMaximoBytes)
+        {
+            throw new InvalidOperationException("El archivo debe tener un tamaño máximo de 10 MB.");
+        }
+
+        var nombreNormalizado = nombre?.Trim();
+        if (string.IsNullOrWhiteSpace(nombreNormalizado)
+            || nombreNormalizado.Length > 255
+            || nombreNormalizado.Contains("..", StringComparison.Ordinal)
+            || nombreNormalizado.Contains('/')
+            || nombreNormalizado.Contains('\\')
+            || nombreNormalizado.Any(char.IsControl)
+            || nombreNormalizado.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new InvalidOperationException("El nombre del archivo no es válido.");
+        }
+
+        var extension = Path.GetExtension(nombreNormalizado).ToLowerInvariant();
+        var tipoMimeEsperado = extension switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".pdf" => "application/pdf",
+            _ => null
+        };
+        var tipoMimeNormalizado = tipoMime?.Split(';', 2)[0].Trim().ToLowerInvariant();
+        if (tipoMimeEsperado is null || tipoMimeEsperado != tipoMimeNormalizado)
+        {
+            throw new InvalidOperationException("Solo se permiten archivos JPG, PNG, WEBP o PDF con su tipo MIME correcto.");
+        }
+
+        var consulta = await repository.GetConsultaAsync(consultaId, cancellationToken)
+            ?? throw new InvalidOperationException("La consulta no existe.");
+        if (consulta.Estado == EstadoConsulta.Cancelada)
+        {
+            throw new InvalidOperationException("No se pueden adjuntar archivos a una consulta cancelada.");
+        }
+
+        var usuarioId = currentUserService.UsuarioId;
+        if (string.IsNullOrWhiteSpace(usuarioId))
+        {
+            throw new InvalidOperationException("No se pudo identificar al usuario actual.");
+        }
+
+        var archivoGuardado = await adjuntoStorage.GuardarAsync(
+            consultaId,
+            extension,
+            contenido,
+            ConsultaAdjuntoRules.TamanoMaximoBytes,
+            cancellationToken);
+        var persistido = false;
+        try
+        {
+            if (archivoGuardado.TamanoBytes != tamano)
+            {
+                throw new InvalidOperationException("El tamaño leído no coincide con el tamaño informado del archivo.");
+            }
+
+            await repository.AddAdjuntoWithAuditAsync(
+                new ConsultaAdjunto
+                {
+                    ConsultaClinicaId = consultaId,
+                    NombreOriginal = nombreNormalizado,
+                    RutaRelativa = archivoGuardado.RutaRelativa,
+                    TipoMime = tipoMimeNormalizado,
+                    TamanoBytes = archivoGuardado.TamanoBytes,
+                    Fecha = DateTime.UtcNow,
+                    UsuarioId = usuarioId
+                },
+                new RegistroAuditoria
+                {
+                    UsuarioId = usuarioId,
+                    FechaHora = DateTime.UtcNow,
+                    Accion = "Agregó",
+                    Modulo = "Historia Clínica",
+                    Entidad = nameof(ConsultaAdjunto),
+                    Descripcion = $"Adjuntó el archivo {nombreNormalizado} a una consulta clínica."
+                },
+                cancellationToken);
+            persistido = true;
+        }
+        finally
+        {
+            if (!persistido)
+            {
+                await adjuntoStorage.EliminarAsync(archivoGuardado.RutaRelativa, CancellationToken.None);
+            }
+        }
+    }
+
+    public async Task EliminarAdjuntoAsync(int adjuntoId, CancellationToken cancellationToken = default)
+    {
+        var adjunto = await repository.GetAdjuntoAsync(adjuntoId, cancellationToken)
+            ?? throw new InvalidOperationException("El adjunto no existe.");
+        var usuarioId = currentUserService.UsuarioId;
+        if (string.IsNullOrWhiteSpace(usuarioId))
+        {
+            throw new InvalidOperationException("No se pudo identificar al usuario actual.");
+        }
+
+        await repository.RemoveAdjuntoWithAuditAsync(
+            adjunto,
+            new RegistroAuditoria
+            {
+                UsuarioId = usuarioId,
+                FechaHora = DateTime.UtcNow,
+                Accion = "Eliminó",
+                Modulo = "Historia Clínica",
+                Entidad = nameof(ConsultaAdjunto),
+                Descripcion = $"Eliminó el adjunto {adjunto.NombreOriginal} de una consulta clínica."
+            },
+            cancellationToken);
+
+        try
+        {
+            await adjuntoStorage.EliminarAsync(adjunto.RutaRelativa, CancellationToken.None);
+        }
+        catch (IOException exception)
+        {
+            throw new InvalidOperationException(
+                "El adjunto se quitó de la historia, pero no se pudo retirar el archivo privado del almacenamiento.",
+                exception);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new InvalidOperationException(
+                "El adjunto se quitó de la historia, pero no se pudo retirar el archivo privado del almacenamiento.",
+                exception);
+        }
+    }
+
+    public async Task<ConsultaAdjuntoDescargaDto?> ObtenerAdjuntoAsync(
+        int consultaId,
+        int adjuntoId,
+        CancellationToken cancellationToken = default)
+    {
+        var adjunto = await repository.GetAdjuntoAsync(adjuntoId, cancellationToken);
+        if (adjunto is null || adjunto.ConsultaClinicaId != consultaId)
+        {
+            return null;
+        }
+
+        var contenido = await adjuntoStorage.AbrirLecturaAsync(adjunto.RutaRelativa, cancellationToken);
+        return contenido is null
+            ? null
+            : new ConsultaAdjuntoDescargaDto(contenido, adjunto.NombreOriginal, adjunto.TipoMime);
     }
 
     // =========================================================================================

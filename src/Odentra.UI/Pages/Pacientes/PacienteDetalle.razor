@@ -11,17 +11,28 @@
 @using Odentra.Services.Pacientes.DTOs
 @using Odentra.Services.Pagos
 @using Odentra.Services.Pagos.DTOs
+@using Odentra.Services.Tratamientos
+@using Odentra.Services.Tratamientos.DTOs
+@using Odentra.Services.Expedientes
+@using Odentra.Services.Expedientes.DTOs
+@using Odentra.Services.PlanesTratamiento
+@using Odentra.Services.PlanesTratamiento.DTOs
 @inject IPacienteService PacienteService
 @inject IHistoriaClinicaService HistoriaService
 @inject IPagoService PagoService
 @inject ICitaService CitaService
+@inject IExpedienteService ExpedienteService
+@inject IPlanTratamientoService PlanTratamientoService
+@inject ITratamientoService TratamientoService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IJSRuntime JS
 
 @* ============================================================================
    PÁGINA: Ficha del paciente        Ruta: /pacientes/{id}
 
    ¿Qué hace esta pantalla?
-     Muestra TODO lo de un paciente en una sola página, repartido en 6 pestañas:
-       Información · Historia clínica · Odontograma · Tratamientos · Pagos · Citas
+     Muestra TODO lo de un paciente en una sola página, repartido en 7 pestañas:
+       Información · Expediente · Historia clínica · Odontograma · Tratamientos · Pagos · Citas
      Cada pestaña se carga solo cuando el usuario hace clic en ella (carga perezosa):
      así la ficha abre rápido y no se consulta la base de datos de más.
 
@@ -30,7 +41,7 @@
      abre el detalle del pago (la página /pagos/{id del tratamiento} con sus cuotas).
 
    ¿Cómo se lee este archivo?
-     - Markup: encabezado del paciente + las 6 pestañas (una `else if` por pestaña).
+     - Markup: encabezado del paciente + las 7 pestañas (una `else if` por pestaña).
      - @code (al final):
          OnParametersSetAsync    -> cargar los datos del paciente y olvidar los de la pestaña anterior
          AbrirTabAsync           -> cambiar de pestaña
@@ -59,7 +70,7 @@
                     <h1>@patient.Nombres @patient.Apellidos</h1>
                     <span class="status-badge @(EsActivo ? "active" : "inactive")">@(EsActivo ? "Activo" : "Inactivo")</span>
                 </div>
-                <p>Paciente registrado el @patient.FechaRegistro.ToLocalTime().ToString("dd/MM/yyyy")</p>
+                <p>Paciente registrado el @patient.FechaRegistro.ToString("dd/MM/yyyy")</p>
             </div>
             <div class="header-actions">
                 <AuthorizeView Policy="Pacientes.Desactivar">
@@ -80,6 +91,10 @@
         @if (!string.IsNullOrWhiteSpace(errorMessage))
         {
             <div class="feedback error" role="alert">@errorMessage</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(successMessage))
+        {
+            <div class="feedback success" role="status">@successMessage</div>
         }
 
         <section class="patient-bar" aria-label="Resumen del paciente">
@@ -112,6 +127,9 @@
 
         @if (tabActiva == "informacion")
         {
+            @* Alertas clínicas visibles desde la ficha del paciente. *@
+            <AlertasClinicas PacienteId="patient.Id" />
+
             <section class="detail-panel">
                 <div class="section-heading"><h2>Datos personales</h2></div>
                 <dl class="detail-grid">
@@ -134,6 +152,73 @@
                     <div><dt>Teléfono de emergencia</dt><dd>@Mostrar(patient.ContactoEmergenciaTelefono)</dd></div>
                     <div><dt>Relación</dt><dd>@Mostrar(patient.ContactoEmergenciaRelacion)</dd></div>
                 </dl>
+            </section>
+        }
+        else if (tabActiva == "expediente")
+        {
+            <section class="detail-panel timeline-panel">
+                <div class="section-heading">
+                    <h2>Expediente cronológico</h2>
+                    @if (expediente is not null)
+                    {
+                        var cantidadEventos = EventosExpedienteVisibles.Count;
+                        <span class="section-meta">@cantidadEventos @(cantidadEventos == 1 ? "evento" : "eventos")</span>
+                    }
+                </div>
+
+                @if (expedienteCargando)
+                {
+                    <div class="table-state">Cargando expediente clínico...</div>
+                }
+                else if (expediente is null)
+                {
+                    <div class="table-state">No fue posible cargar el expediente clínico.</div>
+                }
+                else if (expediente.Eventos.Count == 0)
+                {
+                    <div class="table-state empty-state">
+                        <strong>Este paciente todavía no tiene actividad clínica</strong>
+                        <span>Las citas, consultas, tratamientos, pagos y cambios del odontograma aparecerán aquí.</span>
+                    </div>
+                }
+                else if (EventosExpedienteVisibles.Count == 0)
+                {
+                    <div class="table-state empty-state">
+                        <strong>No hay actividad disponible para mostrar con tus permisos</strong>
+                    </div>
+                }
+                else
+                {
+                    <ol class="clinical-timeline">
+                        @foreach (var evento in EventosExpedienteVisibles)
+                        {
+                            <li class="timeline-entry @ClaseTipoEvento(evento.Tipo)">
+                                <span class="timeline-marker" aria-hidden="true">@IconoTipoEvento(evento.Tipo)</span>
+                                <article class="timeline-card">
+                                    <div class="timeline-card-header">
+                                        <time datetime="@evento.Fecha.ToString(EventoEsSoloFecha(evento.Tipo) ? "yyyy-MM-dd" : "O", CultureInfo.InvariantCulture)">
+                                            @evento.Fecha.ToString(EventoEsSoloFecha(evento.Tipo) ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm", Cultura)
+                                        </time>
+                                        @if (!string.IsNullOrWhiteSpace(evento.Estado))
+                                        {
+                                            <span class="timeline-state">@evento.Estado</span>
+                                        }
+                                    </div>
+                                    <h3>@evento.Titulo</h3>
+                                    @if (!string.IsNullOrWhiteSpace(evento.Descripcion))
+                                    {
+                                        <p>@evento.Descripcion</p>
+                                    }
+                                    @if (evento.Tipo == TipoEventoExpediente.Pago && evento.Monto.HasValue)
+                                    {
+                                        <strong class="timeline-amount">@Money(evento.Monto.Value)</strong>
+                                    }
+                                    <a class="timeline-link" href="@EnlaceEvento(evento)">Abrir detalle →</a>
+                                </article>
+                            </li>
+                        }
+                    </ol>
+                }
             </section>
         }
         @* ---- Pestaña: Historia clínica (resumen con chips de alergias/enfermedades) ---- *@
@@ -211,24 +296,99 @@
                 </div>
             </section>
         }
-        @* ---- Pestaña: Tratamientos realizados (tabla de solo lectura) ---- *@
+        @* ---- Pestaña: Planes y tratamientos realizados ---- *@
         else if (tabActiva == "tratamientos")
         {
             <section class="detail-panel">
                 <div class="section-heading">
+                    <h2>Planes de tratamiento</h2>
+                    <span class="section-meta">@planesTratamiento.Count @(planesTratamiento.Count == 1 ? "plan" : "planes")</span>
+                </div>
+                @if (tratamientosCargando)
+                {
+                    <div class="table-state">Cargando planes de tratamiento...</div>
+                }
+                else if (planesTratamiento.Count == 0)
+                {
+                    <div class="table-state empty-state">
+                        <strong>Este paciente todavía no tiene planes estructurados</strong>
+                        <span>Los planes se crean y administran desde una consulta clínica.</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Plan</th>
+                                    <th>Fecha</th>
+                                    <th>Odontólogo</th>
+                                    <th>Tratamientos</th>
+                                    @if (puedeVerPagos)
+                                    {
+                                        <th class="col-number">Total</th>
+                                    }
+                                    <th>Estado</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var plan in planesTratamiento)
+                                {
+                                    <tr>
+                                        <td class="col-main">Plan #@plan.Id</td>
+                                        <td>@plan.Fecha.ToString("dd/MM/yyyy")</td>
+                                        <td>@plan.Odontologo</td>
+                                        <td>
+                                            <ul class="plan-patient-items">
+                                                @foreach (var item in plan.Items)
+                                                {
+                                                    <li>
+                                                        @item.Tratamiento
+                                                        @if (!string.IsNullOrWhiteSpace(item.Pieza))
+                                                        {
+                                                            <text> · @item.Pieza</text>
+                                                        }
+                                                        · @EstadoPlanItemLabel(item.Estado)
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </td>
+                                        @if (puedeVerPagos)
+                                        {
+                                            <td class="col-number">@Money(plan.Total)</td>
+                                        }
+                                        <td><span class="status-badge @EstadoPlanClase(plan.Estado)">@EstadoPlanLabel(plan.Estado)</span></td>
+                                        <td>
+                                            @if (plan.ConsultaId.HasValue)
+                                            {
+                                                <a href="/historia-clinica/@Id?consulta=@plan.ConsultaId">Ver consulta</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <section class="detail-panel">
+                <div class="section-heading">
                     <h2>Tratamientos realizados</h2>
-                    <span class="section-meta">@tratamientos.Count @(tratamientos.Count == 1 ? "tratamiento" : "tratamientos")</span>
+                    <span class="section-meta">@tratamientosPaciente.Count @(tratamientosPaciente.Count == 1 ? "tratamiento" : "tratamientos")</span>
                 </div>
 
                 @if (tratamientosCargando)
                 {
                     <div class="table-state">Cargando tratamientos...</div>
                 }
-                else if (tratamientos.Count == 0)
+                else if (tratamientosPaciente.Count == 0)
                 {
                     <div class="table-state empty-state">
                         <strong>Este paciente todavía no tiene tratamientos registrados</strong>
-                        <span>Los tratamientos se registran desde el módulo de Tratamientos.</span>
+                        <span>Los tratamientos pueden iniciarse desde un plan aprobado o desde el módulo de Tratamientos.</span>
                     </div>
                 }
                 else
@@ -241,20 +401,52 @@
                                     <th>Odontólogo</th>
                                     <th>Fecha</th>
                                     <th>Pieza</th>
-                                    <th class="col-number">Precio</th>
-                                    <th>Estado</th>
+                                    <th>Estado clínico</th>
+                                    @if (puedeVerPagos)
+                                    {
+                                        <th class="col-number">Precio</th>
+                                        <th class="col-number">Pagado</th>
+                                        <th class="col-number">Saldo</th>
+                                        <th>Estado financiero</th>
+                                    }
+                                    <th>Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var tratamiento in tratamientos)
+                                @foreach (var tratamiento in tratamientosPaciente)
                                 {
                                     <tr>
-                                        <td class="col-main">@tratamiento.TratamientoNombre</td>
-                                        <td>@tratamiento.OdontologoNombre</td>
-                                        <td>@tratamiento.Fecha.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                        <td class="col-main">@tratamiento.Tratamiento</td>
+                                        <td>@tratamiento.Odontologo</td>
+                                        <td>@tratamiento.Fecha.ToString("dd/MM/yyyy")</td>
                                         <td>@Mostrar(tratamiento.PiezaDental)</td>
-                                        <td class="col-number">@Money(tratamiento.Total)</td>
-                                        <td><span class="status-badge @EstadoTratamientoClase(tratamiento.EstadoClinico)">@EstadoTratamientoLabel(tratamiento.EstadoClinico)</span></td>
+                                        <td><span class="status-badge @EstadoTratamientoClase(tratamiento.Estado)">@EstadoTratamientoLabel(tratamiento.Estado)</span></td>
+                                        @if (puedeVerPagos)
+                                        {
+                                            <td class="col-number">@Money(tratamiento.Precio)</td>
+                                            <td class="col-number">@Money(tratamiento.Pagado)</td>
+                                            <td class="col-number">@Money(tratamiento.Saldo)</td>
+                                            <td>@EstadoPagoLabel(tratamiento.EstadoPago)</td>
+                                        }
+                                        <td class="col-action">
+                                            @if (puedeVerTratamientos)
+                                            {
+                                                <a href="/tratamientos?realizado=@tratamiento.Id">Ver</a>
+                                            }
+                                            @if (puedeEditarTratamientos && tratamiento.Estado == EstadoTratamiento.EnProceso)
+                                            {
+                                                <button type="button"
+                                                        @onclick="() => CompletarTratamientoDesdeFichaAsync(tratamiento.Id)"
+                                                        disabled="@(tratamientoAccionEnCursoId.HasValue)">
+                                                    @(tratamientoAccionEnCursoId == tratamiento.Id ? "Guardando..." : "Completar")
+                                                </button>
+                                                <button type="button"
+                                                        @onclick="() => CancelarTratamientoDesdeFichaAsync(tratamiento.Id)"
+                                                        disabled="@(tratamientoAccionEnCursoId.HasValue)">
+                                                    Cancelar
+                                                </button>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -410,12 +602,13 @@
     private static readonly CultureInfo Cultura = new("es-DO");
 
     /// <summary>
-    /// Define las 6 pestañas de la ficha del paciente: identificador interno (el que usa el
+    /// Define las 7 pestañas de la ficha del paciente: identificador interno (el que usa el
     /// código para comparar) y el título que ve el usuario.
     /// </summary>
     private static readonly IReadOnlyList<(string Id, string Titulo)> Tabs =
     [
         ("informacion", "Información"),
+        ("expediente", "Expediente"),
         ("historia", "Historia clínica"),
         ("odontograma", "Odontograma"),
         ("tratamientos", "Tratamientos"),
@@ -434,16 +627,31 @@
     private bool loading = true;                // ¿la ficha sigue cargando?
     private string? errorMessage;               // mensaje rojo (error)
     private string tabActiva = "informacion";   // pestaña visible ahora mismo
+    private bool puedeVerPagos;
+    private bool puedeVerTratamientos;
+    private bool puedeEditarTratamientos;
+    private int? tratamientoAccionEnCursoId;
+    private string? successMessage;
+
+    // Datos de la pestaña del expediente cronológico.
+    private ExpedienteTimelineDto? expediente;
+    private bool expedienteCargando;
+    private bool expedienteCargado;
 
     // Datos de la pestaña "Historia clínica".
     private HistoriaClinicaDto? historia;
     private bool historiaCargando;              // ¿se está trayendo?
     private bool historiaCargada;               // ¿ya se trajo antes? (si sí, no se vuelve a pedir)
 
-    // Datos de las pestañas "Tratamientos" y "Pagos" (las dos usan la misma lista).
+    // Los datos financieros se cargan solo para la pestaña "Pagos".
     private IReadOnlyList<PagoDetalleDto> tratamientos = [];
+    // Datos clínicos propios de la pestaña "Tratamientos".
+    private IReadOnlyList<TratamientoRealizadoListItemDto> tratamientosPaciente = [];
     private bool tratamientosCargando;
     private bool tratamientosCargados;
+    private bool tratamientosPacienteCargados;
+    private IReadOnlyList<PlanTratamientoDto> planesTratamiento = [];
+    private bool planesTratamientoCargados;
 
     // Datos de la pestaña "Citas".
     private IReadOnlyList<CitaListItemDto> citas = [];
@@ -564,9 +772,14 @@
         // Paso 1: ponerse en estado "cargando" y limpiar el error anterior.
         loading = true;
         errorMessage = null;
+        successMessage = null;
 
         // Paso 2: pedirle al servicio los datos del paciente de la URL.
         patient = await PacienteService.GetByIdAsync(Id);
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        puedeVerPagos = authenticationState.User.HasClaim(PermissionCatalog.ClaimType, "Pagos.Ver");
+        puedeVerTratamientos = authenticationState.User.HasClaim(PermissionCatalog.ClaimType, "Tratamientos.Ver");
+        puedeEditarTratamientos = authenticationState.User.HasClaim(PermissionCatalog.ClaimType, "Tratamientos.Editar");
 
         // Paso 3: olvidar TODO lo que se había cargado de las pestañas.
         // Al cambiar de paciente se descartan los datos ya cargados de cada pestaña.
@@ -575,8 +788,20 @@
         historiaCargada = false;
         tratamientos = [];
         tratamientosCargados = false;
+        tratamientosPaciente = [];
+        tratamientosPacienteCargados = false;
+        planesTratamiento = [];
+        planesTratamientoCargados = false;
         citas = [];
         citasCargadas = false;
+        expediente = null;
+        expedienteCargado = false;
+        expedienteCargando = false;
+
+        if (tabActiva == "expediente")
+        {
+            await AsegurarDatosTabAsync(tabActiva);
+        }
 
         // Paso 4: ya se puede pintar la ficha.
         loading = false;
@@ -615,8 +840,23 @@
                     historiaCargando = false;
                     break;
 
-                // --- Pestañas "Tratamientos" y "Pagos": las dos usan la misma lista ---
-                case "tratamientos" when !tratamientosCargados:
+                // --- Pestaña "Tratamientos": planes estructurados y tratamientos realizados ---
+                case "tratamientos":
+                    tratamientosCargando = true;
+                    if (!planesTratamientoCargados)
+                    {
+                        planesTratamiento = await PlanTratamientoService.GetByPacienteAsync(Id);
+                        planesTratamientoCargados = true;
+                    }
+                    if (!tratamientosPacienteCargados)
+                    {
+                        tratamientosPaciente = await TratamientoService.GetRealizadosPacienteAsync(Id);
+                        tratamientosPacienteCargados = true;
+                    }
+                    tratamientosCargando = false;
+                    break;
+
+                // --- Pestaña "Pagos": datos financieros y cuotas ---
                 case "pagos" when !tratamientosCargados:
                     tratamientosCargando = true;
                     tratamientos = await PagoService.GetByPacienteAsync(Id);
@@ -631,6 +871,17 @@
                     citasCargadas = true;
                     citasCargando = false;
                     break;
+
+                case "expediente" when !expedienteCargado:
+                    expedienteCargando = true;
+                    expediente = await ExpedienteService.GetTimelineAsync(Id);
+                    expedienteCargado = expediente is not null;
+                    expedienteCargando = false;
+                    if (expediente is null)
+                    {
+                        errorMessage = "El paciente no existe o su expediente no está disponible.";
+                    }
+                    break;
             }
         }
         catch (Exception)
@@ -639,9 +890,52 @@
             historiaCargando = false;
             tratamientosCargando = false;
             citasCargando = false;
+            expedienteCargando = false;
             errorMessage = "No fue posible cargar la información de la pestaña seleccionada.";
         }
     }
+
+    private IReadOnlyList<ExpedienteEventoDto> EventosExpedienteVisibles =>
+        expediente is null
+            ? []
+            : expediente.Eventos
+                .Where(evento => puedeVerPagos || evento.Tipo != TipoEventoExpediente.Pago)
+                .ToList();
+
+    private static string ClaseTipoEvento(TipoEventoExpediente tipo) => tipo switch
+    {
+        TipoEventoExpediente.Cita => "timeline-appointment",
+        TipoEventoExpediente.Consulta => "timeline-consultation",
+        TipoEventoExpediente.Tratamiento => "timeline-treatment",
+        TipoEventoExpediente.Pago => "timeline-payment",
+        TipoEventoExpediente.Odontograma => "timeline-odontogram",
+        _ => string.Empty
+    };
+
+    private static string IconoTipoEvento(TipoEventoExpediente tipo) => tipo switch
+    {
+        TipoEventoExpediente.Cita => "📅",
+        TipoEventoExpediente.Consulta => "🩺",
+        TipoEventoExpediente.Tratamiento => "🦷",
+        TipoEventoExpediente.Pago => "💳",
+        TipoEventoExpediente.Odontograma => "◉",
+        _ => "•"
+    };
+
+    private static bool EventoEsSoloFecha(TipoEventoExpediente tipo) =>
+        tipo is TipoEventoExpediente.Consulta or TipoEventoExpediente.Pago;
+
+    private string EnlaceEvento(ExpedienteEventoDto evento) => evento.Tipo switch
+    {
+        TipoEventoExpediente.Cita => $"/cita/{evento.ReferenciaId}",
+        TipoEventoExpediente.Consulta => $"/historia-clinica/{Id}?consulta={evento.ReferenciaId}",
+        TipoEventoExpediente.Tratamiento => $"/tratamientos?realizado={evento.ReferenciaId}",
+        TipoEventoExpediente.Pago when evento.ReferenciaSecundariaId.HasValue =>
+            $"/pagos/{evento.ReferenciaSecundariaId.Value}",
+        TipoEventoExpediente.Pago => "/pagos",
+        TipoEventoExpediente.Odontograma => $"/odontograma?paciente={Id}",
+        _ => $"/pacientes/{Id}"
+    };
 
     /// <summary>
     /// Activa o desactiva al paciente con el botón del encabezado y refresca la ficha
@@ -669,6 +963,86 @@
         catch (InvalidOperationException exception)
         {
             errorMessage = exception.Message;
+        }
+    }
+
+    private async Task CompletarTratamientoDesdeFichaAsync(int tratamientoId)
+    {
+        if (!puedeEditarTratamientos
+            || tratamientoAccionEnCursoId.HasValue
+            || tratamientosPaciente.All(item => item.Id != tratamientoId || item.Estado != EstadoTratamiento.EnProceso))
+        {
+            return;
+        }
+
+        tratamientoAccionEnCursoId = tratamientoId;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await TratamientoService.MarcarCompletadoAsync(tratamientoId);
+            await RecargarTratamientosDesdeFichaAsync();
+            successMessage = "El tratamiento se marcó como completado.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        finally
+        {
+            tratamientoAccionEnCursoId = null;
+        }
+    }
+
+    private async Task CancelarTratamientoDesdeFichaAsync(int tratamientoId)
+    {
+        if (!puedeEditarTratamientos
+            || tratamientoAccionEnCursoId.HasValue
+            || tratamientosPaciente.All(item => item.Id != tratamientoId || item.Estado != EstadoTratamiento.EnProceso))
+        {
+            return;
+        }
+
+        var confirmado = await JS.InvokeAsync<bool>(
+            "confirm",
+            "¿Cancelar este tratamiento? Esta acción no se puede deshacer.");
+        if (!confirmado)
+        {
+            return;
+        }
+
+        tratamientoAccionEnCursoId = tratamientoId;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            await TratamientoService.CancelarRealizadoAsync(tratamientoId);
+            await RecargarTratamientosDesdeFichaAsync();
+            successMessage = "El tratamiento se canceló correctamente.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        finally
+        {
+            tratamientoAccionEnCursoId = null;
+        }
+    }
+
+    private async Task RecargarTratamientosDesdeFichaAsync()
+    {
+        tratamientosCargando = true;
+        try
+        {
+            tratamientosPaciente = await TratamientoService.GetRealizadosPacienteAsync(Id);
+            tratamientosPacienteCargados = true;
+            planesTratamiento = await PlanTratamientoService.GetByPacienteAsync(Id);
+            planesTratamientoCargados = true;
+        }
+        finally
+        {
+            tratamientosCargando = false;
         }
     }
 
@@ -748,6 +1122,42 @@
         EstadoTratamiento.Cancelado => "cancelled",
         EstadoTratamiento.EnProceso => "confirmed",
         _ => "pending"
+    };
+
+    private static string EstadoPagoLabel(EstadoFinanciero estado) => estado switch
+    {
+        EstadoFinanciero.Pagado => "Pagado",
+        EstadoFinanciero.PagoParcial => "Pago parcial",
+        _ => "Pendiente"
+    };
+
+    private static string EstadoPlanClase(EstadoPlanTratamiento estado) => estado switch
+    {
+        EstadoPlanTratamiento.Borrador => "pending",
+        EstadoPlanTratamiento.Aprobado => "confirmed",
+        EstadoPlanTratamiento.EnEjecucion => "pending",
+        EstadoPlanTratamiento.Completado => "active",
+        EstadoPlanTratamiento.Cancelado => "cancelled",
+        _ => string.Empty
+    };
+
+    private static string EstadoPlanLabel(EstadoPlanTratamiento estado) => estado switch
+    {
+        EstadoPlanTratamiento.Borrador => "Borrador",
+        EstadoPlanTratamiento.Aprobado => "Aprobado",
+        EstadoPlanTratamiento.EnEjecucion => "En ejecución",
+        EstadoPlanTratamiento.Completado => "Completado",
+        EstadoPlanTratamiento.Cancelado => "Cancelado",
+        _ => estado.ToString()
+    };
+
+    private static string EstadoPlanItemLabel(EstadoPlanItem estado) => estado switch
+    {
+        EstadoPlanItem.Pendiente => "Pendiente",
+        EstadoPlanItem.EnProceso => "En proceso",
+        EstadoPlanItem.Completado => "Completado",
+        EstadoPlanItem.Cancelado => "Cancelado",
+        _ => estado.ToString()
     };
 
     /// <summary>

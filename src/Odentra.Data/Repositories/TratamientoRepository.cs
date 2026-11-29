@@ -164,6 +164,21 @@ public sealed class TratamientoRepository(ApplicationDbContext dbContext) : ITra
         return (items, total);
     }
 
+    public async Task<IReadOnlyList<TratamientoRealizado>> GetRealizadosPacienteAsync(
+        int pacienteId,
+        CancellationToken cancellationToken = default) =>
+        await dbContext.TratamientosRealizados
+            .AsNoTracking()
+            .Include(realizado => realizado.Paciente)
+            .Include(realizado => realizado.Tratamiento)
+            .Include(realizado => realizado.Odontologo)
+            .Include(realizado => realizado.PiezaDental)
+            .Include(realizado => realizado.Pagos)
+            .Where(realizado => realizado.PacienteId == pacienteId)
+            .OrderByDescending(realizado => realizado.Fecha)
+            .ThenByDescending(realizado => realizado.Id)
+            .ToListAsync(cancellationToken);
+
     /// <summary>
     /// Trae un tratamiento realizado con todas sus relaciones, incluidos los pagos.
     /// Se usa para el detalle y el estado financiero.
@@ -191,6 +206,10 @@ public sealed class TratamientoRepository(ApplicationDbContext dbContext) : ITra
             .Include(realizado => realizado.Odontologo)
             .Include(realizado => realizado.PiezaDental)
             .Include(realizado => realizado.Pagos)
+            .Include(realizado => realizado.PlanesTratamientoItems)
+                .ThenInclude(item => item.PlanTratamiento)
+                    .ThenInclude(plan => plan.Items)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(realizado => realizado.Id == id, cancellationToken);
 
     /// <summary>Agrega el tratamiento realizado al contexto para insertarlo al guardar.</summary>

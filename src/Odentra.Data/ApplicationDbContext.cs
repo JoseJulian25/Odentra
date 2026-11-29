@@ -14,10 +14,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<HistoriaClinica> HistoriasClinicas => Set<HistoriaClinica>();
     public DbSet<Cita> Citas => Set<Cita>();
     public DbSet<ConsultaClinica> ConsultasClinicas => Set<ConsultaClinica>();
+    public DbSet<ConsultaAddendum> ConsultasAddendas => Set<ConsultaAddendum>();
+    public DbSet<ConsultaAdjunto> ConsultasAdjuntos => Set<ConsultaAdjunto>();
     public DbSet<PiezaDental> PiezasDentales => Set<PiezaDental>();
     public DbSet<RegistroOdontograma> RegistrosOdontograma => Set<RegistroOdontograma>();
+    public DbSet<HistorialOdontograma> HistorialOdontograma => Set<HistorialOdontograma>();
     public DbSet<Tratamiento> Tratamientos => Set<Tratamiento>();
     public DbSet<TratamientoRealizado> TratamientosRealizados => Set<TratamientoRealizado>();
+    public DbSet<PlanTratamiento> PlanesTratamiento => Set<PlanTratamiento>();
+    public DbSet<PlanTratamientoItem> PlanesTratamientoItems => Set<PlanTratamientoItem>();
     public DbSet<Pago> Pagos => Set<Pago>();
     public DbSet<RegistroAuditoria> RegistrosAuditoria => Set<RegistroAuditoria>();
     public DbSet<InformacionClinica> InformacionClinica => Set<InformacionClinica>();
@@ -149,6 +154,45 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<ConsultaAddendum>(entity =>
+        {
+            entity.ToTable("ConsultasAddendas");
+            entity.HasKey(addendum => addendum.Id);
+            entity.Property(addendum => addendum.Texto).HasMaxLength(2000).IsRequired();
+            entity.Property(addendum => addendum.Fecha).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(addendum => addendum.UsuarioId).HasMaxLength(450).IsRequired();
+            entity.HasIndex(addendum => new { addendum.ConsultaClinicaId, addendum.Fecha });
+            entity.HasOne(addendum => addendum.ConsultaClinica)
+                .WithMany(consultation => consultation.Addendas)
+                .HasForeignKey(addendum => addendum.ConsultaClinicaId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(addendum => addendum.Usuario)
+                .WithMany(user => user.AddendasConsulta)
+                .HasForeignKey(addendum => addendum.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ConsultaAdjunto>(entity =>
+        {
+            entity.ToTable("ConsultasAdjuntos");
+            entity.HasKey(attachment => attachment.Id);
+            entity.Property(attachment => attachment.NombreOriginal).HasMaxLength(255).IsRequired();
+            entity.Property(attachment => attachment.RutaRelativa).HasMaxLength(500).IsRequired();
+            entity.Property(attachment => attachment.TipoMime).HasMaxLength(100).IsRequired();
+            entity.Property(attachment => attachment.Fecha).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(attachment => attachment.UsuarioId).HasMaxLength(450).IsRequired();
+            entity.HasIndex(attachment => new { attachment.ConsultaClinicaId, attachment.Fecha });
+            entity.HasIndex(attachment => attachment.RutaRelativa).IsUnique();
+            entity.HasOne(attachment => attachment.ConsultaClinica)
+                .WithMany(consultation => consultation.Adjuntos)
+                .HasForeignKey(attachment => attachment.ConsultaClinicaId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(attachment => attachment.Usuario)
+                .WithMany(user => user.AdjuntosConsulta)
+                .HasForeignKey(attachment => attachment.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<PiezaDental>(entity =>
         {
             entity.ToTable("PiezasDentales");
@@ -168,6 +212,33 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasOne(record => record.Paciente).WithMany(patient => patient.RegistrosOdontograma).HasForeignKey(record => record.PacienteId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(record => record.PiezaDental).WithMany(tooth => tooth.RegistrosOdontograma).HasForeignKey(record => record.PiezaDentalId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(record => record.Odontologo).WithMany(dentist => dentist.RegistrosOdontograma).HasForeignKey(record => record.OdontologoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<HistorialOdontograma>(entity =>
+        {
+            entity.ToTable("HistorialOdontograma");
+            entity.HasKey(history => history.Id);
+            entity.Property(history => history.EstadoAnterior).HasConversion<string>().HasMaxLength(30);
+            entity.Property(history => history.EstadoNuevo).HasConversion<string>().HasMaxLength(30);
+            entity.Property(history => history.Fecha).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.HasIndex(history => new { history.PacienteId, history.PiezaDentalId, history.Fecha });
+            entity.HasIndex(history => history.ConsultaId);
+            entity.HasOne(history => history.Paciente)
+                .WithMany(patient => patient.HistorialOdontograma)
+                .HasForeignKey(history => history.PacienteId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(history => history.PiezaDental)
+                .WithMany(piece => piece.HistorialOdontograma)
+                .HasForeignKey(history => history.PiezaDentalId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(history => history.Odontologo)
+                .WithMany(dentist => dentist.HistorialOdontograma)
+                .HasForeignKey(history => history.OdontologoId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(history => history.Consulta)
+                .WithMany(consultation => consultation.HistorialOdontograma)
+                .HasForeignKey(history => history.ConsultaId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Tratamiento>(entity =>
@@ -192,6 +263,59 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasOne(treatment => treatment.Odontologo).WithMany(dentist => dentist.TratamientosRealizados).HasForeignKey(treatment => treatment.OdontologoId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(treatment => treatment.PiezaDental).WithMany(tooth => tooth.TratamientosRealizados).HasForeignKey(treatment => treatment.PiezaDentalId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(treatment => treatment.ConsultaClinica).WithMany(consultation => consultation.TratamientosRealizados).HasForeignKey(treatment => treatment.ConsultaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlanTratamiento>(entity =>
+        {
+            entity.ToTable("PlanesTratamiento");
+            entity.HasKey(plan => plan.Id);
+            entity.Property(plan => plan.Estado).HasConversion<string>().HasMaxLength(20);
+            entity.Property(plan => plan.Observaciones).HasMaxLength(2000);
+            entity.Property(plan => plan.Fecha).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(plan => plan.FechaCreacion).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.HasIndex(plan => new { plan.PacienteId, plan.Fecha });
+            entity.HasIndex(plan => plan.ConsultaId);
+            entity.HasOne(plan => plan.Paciente)
+                .WithMany(patient => patient.PlanesTratamiento)
+                .HasForeignKey(plan => plan.PacienteId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(plan => plan.Consulta)
+                .WithMany(consultation => consultation.PlanesTratamiento)
+                .HasForeignKey(plan => plan.ConsultaId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(plan => plan.Odontologo)
+                .WithMany(dentist => dentist.PlanesTratamiento)
+                .HasForeignKey(plan => plan.OdontologoId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlanTratamientoItem>(entity =>
+        {
+            entity.ToTable("PlanesTratamientoItems");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Estado).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Precio).HasPrecision(12, 2);
+            entity.Property(item => item.Observaciones).HasMaxLength(1000);
+            entity.HasIndex(item => item.PlanTratamientoId);
+            entity.HasIndex(item => item.TratamientoRealizadoId)
+                .IsUnique()
+                .HasFilter("[TratamientoRealizadoId] IS NOT NULL");
+            entity.HasOne(item => item.PlanTratamiento)
+                .WithMany(plan => plan.Items)
+                .HasForeignKey(item => item.PlanTratamientoId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.Tratamiento)
+                .WithMany(treatment => treatment.PlanesTratamientoItems)
+                .HasForeignKey(item => item.TratamientoId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.PiezaDental)
+                .WithMany(tooth => tooth.PlanesTratamientoItems)
+                .HasForeignKey(item => item.PiezaDentalId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.TratamientoRealizado)
+                .WithMany(treatment => treatment.PlanesTratamientoItems)
+                .HasForeignKey(item => item.TratamientoRealizadoId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Pago>(entity =>

@@ -1,0 +1,172 @@
+@page "/pendientes"
+@attribute [Authorize(Policy = "HistoriaClinica.Ver")]
+@using System.Globalization
+@using Odentra.Services.Pendientes
+@using Odentra.Services.Pendientes.DTOs
+@inject IPendientesClinicosService PendientesService
+
+<PageTitle>Pendientes clínicos · Odentra</PageTitle>
+
+<div class="pending-page">
+    <div class="page-header">
+        <div>
+            <h1>Pendientes clínicos</h1>
+            <p>Consultas, tratamientos y citas que requieren seguimiento.</p>
+        </div>
+        <button type="button" class="secondary-action" @onclick="CargarAsync" disabled="@cargando">
+            @(cargando ? "Actualizando..." : "Actualizar")
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="feedback error" role="alert">@errorMessage</div>
+    }
+
+    @if (cargando && pendientes is null)
+    {
+        <div class="table-state">Cargando pendientes clínicos...</div>
+    }
+    else if (pendientes is not null)
+    {
+        <div class="pending-grid">
+            <section class="pending-panel">
+                <div class="section-heading">
+                    <h2>Consultas abiertas</h2>
+                    <span class="count-badge">@pendientes.ConsultasAbiertas.Count</span>
+                </div>
+
+                @if (pendientes.ConsultasAbiertas.Count == 0)
+                {
+                    <div class="empty-state">
+                        <strong>No hay consultas abiertas</strong>
+                        <span>Las consultas que falte completar aparecerán aquí.</span>
+                    </div>
+                }
+                else
+                {
+                    <ul class="pending-list">
+                        @foreach (var consulta in pendientes.ConsultasAbiertas)
+                        {
+                            <li class="pending-item">
+                                <div class="item-heading">
+                                    <strong>@consulta.Paciente</strong>
+                                    <time>@consulta.Fecha.ToString("dd/MM/yyyy")</time>
+                                </div>
+                                <p>@(string.IsNullOrWhiteSpace(consulta.Motivo) ? "Motivo sin registrar" : consulta.Motivo)</p>
+                                <span class="item-meta">Odontólogo: @consulta.Odontologo</span>
+                                <a class="item-link" href="/historia-clinica/@consulta.PacienteId?consulta=@consulta.ConsultaId">
+                                    Completar consulta →
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="pending-panel">
+                <div class="section-heading">
+                    <h2>Tratamientos en proceso</h2>
+                    <span class="count-badge">@pendientes.TratamientosEnProceso.Count</span>
+                </div>
+
+                @if (pendientes.TratamientosEnProceso.Count == 0)
+                {
+                    <div class="empty-state">
+                        <strong>No hay tratamientos en proceso</strong>
+                        <span>Los tratamientos que sigan pendientes aparecerán aquí.</span>
+                    </div>
+                }
+                else
+                {
+                    <ul class="pending-list">
+                        @foreach (var tratamiento in pendientes.TratamientosEnProceso)
+                        {
+                            <li class="pending-item">
+                                <div class="item-heading">
+                                    <strong>@tratamiento.Paciente</strong>
+                                    <time>@tratamiento.Fecha.ToString("dd/MM/yyyy")</time>
+                                </div>
+                                <p>@tratamiento.Tratamiento</p>
+                                <span class="item-meta">Odontólogo: @tratamiento.Odontologo</span>
+                                <AuthorizeView Policy="Pagos.Ver">
+                                    <Authorized>
+                                        <span class="item-meta financial-summary">
+                                            Total: @Money(tratamiento.Precio) · Pagado: @Money(tratamiento.Pagado)
+                                        </span>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <a class="item-link" href="/tratamientos?realizado=@tratamiento.TratamientoRealizadoId">
+                                    Ver tratamiento →
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="pending-panel">
+                <div class="section-heading">
+                    <h2>Citas por atender</h2>
+                    <span class="count-badge">@pendientes.CitasConfirmadasHoy</span>
+                </div>
+
+                @if (pendientes.CitasPorAtender.Count == 0)
+                {
+                    <div class="empty-state">
+                        <strong>No hay citas confirmadas vencidas ni para hoy</strong>
+                        <span>Las citas confirmadas de hoy o anteriores aparecerán aquí.</span>
+                    </div>
+                }
+                else
+                {
+                    <ul class="pending-list">
+                        @foreach (var cita in pendientes.CitasPorAtender)
+                        {
+                            <li class="pending-item">
+                                <div class="item-heading">
+                                    <strong>@cita.Paciente</strong>
+                                    <time>@cita.Fecha.ToString("dd/MM/yyyy") · @cita.HoraInicio.ToString("HH:mm")</time>
+                                </div>
+                                <p>@(string.IsNullOrWhiteSpace(cita.Motivo) ? "Motivo sin registrar" : cita.Motivo)</p>
+                                <span class="item-meta">Odontólogo: @cita.Odontologo</span>
+                                <a class="item-link" href="/cita/@cita.CitaId">Abrir cita →</a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-DO");
+
+    private PendientesClinicosDto? pendientes;
+    private bool cargando;
+    private string? errorMessage;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        errorMessage = null;
+        try
+        {
+            pendientes = await PendientesService.GetPendientesAsync();
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            errorMessage = "No fue posible cargar los pendientes clínicos. Intenta actualizar la página.";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static string Money(decimal value) => $"RD$ {value.ToString("N2", Cultura)}";
+}

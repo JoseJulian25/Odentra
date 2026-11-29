@@ -129,6 +129,7 @@
 /* Botón del lápiz ✏️ que abre la edición de una sección. */
 .icon-action { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; font-size: 12px; line-height: 1; cursor: pointer; }
 .icon-action:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+.icon-action:focus-visible, .modal-close-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .icon-action:disabled { opacity: .4; cursor: not-allowed; }
 
 /* Cuando un campo no tiene dato guardado se dice claramente (no es lo mismo que "no refiere"). */
@@ -152,6 +153,7 @@
 .consultation { border-top: 1px solid #f1f5f9; }
 .consultation:first-of-type { border-top: none; }
 .consultation.is-open { background: #fbfdff; }
+.consultation.is-highlighted { outline: 2px solid #60a5fa; outline-offset: -2px; background: #eff6ff; }
 
 .consultation-head { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 15px; border: none; background: transparent; text-align: left; font-family: inherit; font-size: 12px; color: #64748b; cursor: pointer; }
 .consultation-head:hover { background: #f8fafc; }
@@ -165,6 +167,38 @@
 .consultation-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 2px 15px 15px; }
 .consultation-body dt { color: #64748b; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .consultation-body dd { margin: 4px 0 0; color: #1e293b; font-size: 12px; }
+.consultation-treatments { grid-column: 1 / -1; }
+.consultation-treatments ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.consultation-treatments li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid #e2e8f0; }
+.consultation-treatments a { color: #2563eb; font-weight: 600; text-decoration: none; }
+.consultation-treatments a:hover { text-decoration: underline; }
+.consultation-odontogram { grid-column: 1 / -1; }
+.consultation-odontogram ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.consultation-odontogram li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #e2e8f0; }
+.consultation-odontogram li > div { display: flex; flex-direction: column; gap: 3px; }
+.consultation-odontogram strong { color: #1e293b; font-size: 12px; }
+.consultation-odontogram span, .consultation-odontogram small, .odontogram-change-meta time { color: #64748b; font-size: 11px; }
+.odontogram-change-meta { text-align: right; white-space: nowrap; }
+.consultation-addenda, .consultation-attachments { grid-column: 1 / -1; }
+.consultation-addenda ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.consultation-addenda li { padding: 10px 12px; border-left: 3px solid #f59e0b; border-top: 1px solid #fde68a; background: #fffbeb; }
+.consultation-addenda li + li { margin-top: 6px; }
+.consultation-addenda p { margin: 0 0 5px; color: #334155; font-size: 12px; line-height: 1.5; white-space: pre-line; }
+.consultation-addenda small { color: #64748b; font-size: 10px; }
+.consultation-attachments ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.consultation-attachments li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #e2e8f0; }
+.attachment-details { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.attachment-details strong { overflow-wrap: anywhere; color: #1e293b; font-size: 12px; }
+.attachment-details small, .attachment-empty { color: #64748b; font-size: 11px; }
+.attachment-empty { margin: 6px 0; }
+.attachment-actions { display: flex; align-items: center; flex-shrink: 0; gap: 10px; }
+.attachment-actions a { color: #2563eb; font-size: 11px; font-weight: 600; text-decoration: none; }
+.attachment-actions a:hover { text-decoration: underline; }
+.attachment-actions button { padding: 4px 8px; border: 1px solid #fecaca; border-radius: 4px; background: #fff; color: #b91c1c; font: inherit; font-size: 10px; cursor: pointer; }
+.attachment-actions button:disabled { opacity: .6; cursor: wait; }
+.attachment-upload { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px; border: 1px dashed #cbd5e1; border-radius: 4px; color: #475569; font-size: 11px; }
+.attachment-upload ::deep input[type="file"] { max-width: 260px; color: #475569; font-size: 10px; }
+.addendum-notice { margin: 0; color: #64748b; font-size: 12px; line-height: 1.5; }
 
 /* =========================================================
    Estados vacíos
@@ -185,6 +219,7 @@
     .page-header { align-items: stretch; flex-direction: column; }
     .header-actions { width: 100%; }
     .header-actions > * { flex: 1; }
+    .icon-action { width: 36px; height: 36px; }
     .filter-panel { align-items: stretch; flex-direction: column; }
     .meta-field { min-width: 0; }
     .meta-field strong { line-height: 1.4; }
@@ -192,6 +227,8 @@
     .consultation-head { flex-wrap: wrap; gap: 6px 12px; }
     .consultation-reason { flex-basis: 100%; }
     .modal-card { max-width: calc(100% - 24px); }
+    .consultation-attachments li, .attachment-upload { align-items: stretch; flex-direction: column; }
+    .attachment-actions { justify-content: flex-start; }
 }
 
 /* =========================================================

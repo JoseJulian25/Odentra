@@ -5,6 +5,7 @@
 
 # dotenv files
 .env
+**/App_Data/
 plantilla_UI/
 # User-specific files
 *.rsuser
@@ -12,7 +13,8 @@ plantilla_UI/
 *.user
 *.userosscache
 *.sln.docstates
-
+./src/Odentra.UI/appsettings.Development.json
+./src/Odentra.UI/appsettings.json
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 

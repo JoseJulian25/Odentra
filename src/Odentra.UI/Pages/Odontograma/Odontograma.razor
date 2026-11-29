@@ -49,6 +49,13 @@
         </div>
     </header>
 
+    @* Alertas clínicas del paciente seleccionado. En versión compacta porque el
+       odontograma es una pantalla densa y la alerta es información de apoyo. *@
+    @if (selectedPatientId > 0)
+    {
+        <AlertasClinicas PacienteId="selectedPatientId" Compacta="true" />
+    }
+
     <section class="filter-panel search-panel" aria-label="Buscar paciente">
         <div class="search-field">
             <label for="odontograma-search">Buscar paciente</label>
@@ -168,7 +175,9 @@
                             <button type="button"
                                     class="tooth is-upper @GetStateClass(piece.Estado) @(selectedPiece?.Id == piece.Id ? "is-selected" : "")"
                                     style="@style"
-                                    @onclick="() => SelectPiece(piece)"
+                                    @onclick="() => SelectPieceAsync(piece)"
+                                    aria-label="Pieza @piece.NumeroFDI, @GetStateLabel(piece.Estado)"
+                                    aria-pressed="@(selectedPiece?.Id == piece.Id)"
                                     title="Pieza @piece.NumeroFDI · @GetStateLabel(piece.Estado)">
                                 <span class="tooth-halo" aria-hidden="true"></span>
                                 <ToothFigure NumeroFdi="@piece.NumeroFDI" IsUpper="true" IdPrefix="@($"u{i}")" />
@@ -191,7 +200,9 @@
                             <button type="button"
                                     class="tooth is-lower @GetStateClass(piece.Estado) @(selectedPiece?.Id == piece.Id ? "is-selected" : "")"
                                     style="@style"
-                                    @onclick="() => SelectPiece(piece)"
+                                    @onclick="() => SelectPieceAsync(piece)"
+                                    aria-label="Pieza @piece.NumeroFDI, @GetStateLabel(piece.Estado)"
+                                    aria-pressed="@(selectedPiece?.Id == piece.Id)"
                                     title="Pieza @piece.NumeroFDI · @GetStateLabel(piece.Estado)">
                                 <span class="tooth-halo" aria-hidden="true"></span>
                                 <ToothFigure NumeroFdi="@piece.NumeroFDI" IsUpper="false" IdPrefix="@($"l{i}")" />
@@ -255,6 +266,35 @@
                             </div>
                         }
 
+                        <section class="piece-history" aria-labelledby="piece-history-title">
+                            <h3 id="piece-history-title">Últimos cambios</h3>
+                            @if (historyLoading)
+                            {
+                                <div class="history-state">Cargando historial...</div>
+                            }
+                            else if (pieceHistory.Count == 0)
+                            {
+                                <div class="history-state">Todavía no hay cambios registrados para esta pieza.</div>
+                            }
+                            else
+                            {
+                                <ol class="piece-history-list">
+                                    @foreach (var entry in pieceHistory)
+                                    {
+                                        <li>
+                                            <time>@entry.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</time>
+                                            <strong>@GetStateLabel(entry.EstadoAnterior) → @GetStateLabel(entry.EstadoNuevo)</strong>
+                                            <span>@entry.Odontologo</span>
+                                            @if (!string.IsNullOrWhiteSpace(entry.Observaciones))
+                                            {
+                                                <p>@entry.Observaciones</p>
+                                            }
+                                        </li>
+                                    }
+                                </ol>
+                            }
+                        </section>
+
                         @if (canEdit)
                         {
                             <button class="save-action" @onclick="SaveSelectedPieceAsync" disabled="@saving">
@@ -266,6 +306,13 @@
                             <div class="read-only-note">
                                 Tu rol tiene acceso de consulta. Solo un odontólogo autorizado puede modificar el odontograma.
                             </div>
+                        }
+
+                        @if (canCreateTratamiento)
+                        {
+                            <a class="treatment-action" href="@TratamientoUrl">
+                                Registrar tratamiento para esta pieza
+                            </a>
                         }
                     </div>
                 }
@@ -296,12 +343,27 @@
     [SupplyParameterFromQuery(Name = "paciente")]
     public int? PacienteDesdeUrl { get; set; }
 
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "consulta")]
+    public int? ConsultaDesdeUrl { get; set; }
+
     private bool loading = true;
     private bool saving;
     private bool canEdit;
+    private bool canCreateTratamiento;
+    private bool historyLoading;
     private string? userId;
     private string? errorMessage;
     private string? successMessage;
+    private int? selectedConsultaId;
+    private IReadOnlyList<HistorialOdontogramaDto> pieceHistory = [];
+
+    private string TratamientoUrl =>
+        selectedPiece is null
+            ? "/tratamientos"
+            : selectedConsultaId.HasValue
+                ? $"/tratamientos?paciente={selectedPatientId}&pieza={selectedPiece.Id}&consulta={selectedConsultaId.Value}"
+                : $"/tratamientos?paciente={selectedPatientId}&pieza={selectedPiece.Id}";
 
     private IEnumerable<OdontogramaPiezaDto> UpperPieces =>
         pieces.Where(p => p.NumeroFDI.StartsWith('1') || p.NumeroFDI.StartsWith('2'))
@@ -347,7 +409,9 @@
             var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
             var user = authenticationState.User;
             canEdit = user.HasClaim(PermissionCatalog.ClaimType, "Odontograma.Editar");
+            canCreateTratamiento = user.HasClaim(PermissionCatalog.ClaimType, "Tratamientos.Crear");
             userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            selectedConsultaId = ConsultaDesdeUrl is > 0 ? ConsultaDesdeUrl : null;
 
             // Paso 2: si la URL trae un paciente, abrirlo directo.
             if (PacienteDesdeUrl.HasValue)
@@ -364,7 +428,7 @@
                 else
                 {
                     // Con un enlace directo (/odontograma?paciente=12) se abre ese paciente sin pasar por la búsqueda.
-                    await SeleccionarPacienteAsync(paciente);
+                    await SeleccionarPacienteAsync(paciente, conservarConsulta: true);
                 }
             }
         }
@@ -421,11 +485,17 @@
     /// Se ejecuta al hacer clic en un resultado de la búsqueda: guarda el paciente elegido,
     /// cierra la lista de resultados y carga sus piezas dentales en el odontograma.
     /// </summary>
-    private async Task SeleccionarPacienteAsync(OdontogramaPacienteDto paciente)
+    private async Task SeleccionarPacienteAsync(
+        OdontogramaPacienteDto paciente,
+        bool conservarConsulta = false)
     {
         // Paso 1: guardar al paciente elegido (id y nombre para el encabezado).
         selectedPatientId = paciente.Id;
         selectedPatientName = paciente.NombreCompleto;
+        if (!conservarConsulta)
+        {
+            selectedConsultaId = null;
+        }
 
         // Paso 2: limpiar la búsqueda y los mensajes, porque ya se eligió a alguien.
         searchTerm = string.Empty;
@@ -450,7 +520,7 @@
     /// Carga las 32 piezas dentales del paciente seleccionado desde la base de datos.
     /// Si todavía no hay paciente elegido (id 0) deja el odontograma vacío a propósito.
     /// </summary>
-    private async Task LoadPiecesAsync()
+    private async Task LoadPiecesAsync(int? selectedPieceId = null)
     {
         // Caso especial: no hay paciente elegido → odontograma vacío a propósito
         // (así la pantalla arranca "Sin seleccionar" y sin dientes).
@@ -458,12 +528,23 @@
         {
             pieces = [];
             selectedPiece = null;
+            pieceHistory = [];
             return;
         }
 
-        // Traer las 32 piezas del paciente y quitar cualquier selección anterior.
+        // Traer las 32 piezas del paciente y conservar la selección solo al terminar un guardado.
         pieces = (await OdontogramaService.GetByPatientAsync(selectedPatientId)).ToList();
-        selectedPiece = null;
+        selectedPiece = selectedPieceId.HasValue
+            ? pieces.FirstOrDefault(piece => piece.Id == selectedPieceId.Value)
+            : null;
+        if (selectedPiece is not null)
+        {
+            await LoadHistoryAsync(selectedPiece.Id);
+        }
+        else
+        {
+            pieceHistory = [];
+        }
         successMessage = null;
     }
 
@@ -471,10 +552,31 @@
     /// Marca una pieza como "la que se está editando": el panel lateral muestra sus datos
     /// y el color de la pieza seleccionada cambia.
     /// </summary>
-    private void SelectPiece(OdontogramaPiezaDto piece)
+    private async Task SelectPieceAsync(OdontogramaPiezaDto piece)
     {
         selectedPiece = piece;
+        await LoadHistoryAsync(piece.Id);
         successMessage = null;
+    }
+
+    private async Task LoadHistoryAsync(int piezaDentalId)
+    {
+        historyLoading = true;
+        errorMessage = null;
+        try
+        {
+            pieceHistory = await OdontogramaService.GetHistoryByPieceAsync(selectedPatientId, piezaDentalId);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            pieceHistory = [];
+            errorMessage = "No fue posible cargar el historial de esta pieza.";
+        }
+        finally
+        {
+            historyLoading = false;
+        }
     }
 
     /// <summary>
@@ -494,15 +596,27 @@
         try
         {
             // Paso 2: mandar el cambio al servicio (paciente, pieza, estado, observaciones y quién lo hizo).
-            await OdontogramaService.SaveAsync(selectedPatientId, selectedPiece.Id, selectedPiece.Estado, selectedPiece.Observaciones, userId);
+            var piezaGuardadaId = selectedPiece.Id;
+            await OdontogramaService.SaveAsync(
+                selectedPatientId,
+                piezaGuardadaId,
+                selectedPiece.Estado,
+                selectedPiece.Observaciones,
+                userId,
+                consultaId: selectedConsultaId);
 
             // Paso 3: recargar las piezas y avisar que se guardó.
-            await LoadPiecesAsync();
+            await LoadPiecesAsync(piezaGuardadaId);
             successMessage = "Los cambios del odontograma fueron guardados.";
         }
         catch (InvalidOperationException exception)
         {
             errorMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            errorMessage = "No fue posible guardar los cambios del odontograma.";
         }
         finally
         {

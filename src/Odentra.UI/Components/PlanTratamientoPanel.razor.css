@@ -1,0 +1,56 @@
+.structured-plan { grid-column: 1 / -1; overflow: hidden; border: 1px solid #dbeafe; border-radius: 6px; background: #fff; }
+.structured-plan-heading, .plan-card-header, .plan-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.structured-plan-heading { padding: 11px 13px; background: #eff6ff; }
+.structured-plan-heading h3 { margin: 0; color: #1e3a8a; font-size: 12px; }
+.structured-plan-heading span, .plan-card-header span { display: block; margin-top: 3px; color: #64748b; font-size: 10px; }
+.plan-card { border-top: 1px solid #e2e8f0; }
+.plan-card-header { padding: 11px 13px; }
+.plan-card-header strong { color: #1e293b; font-size: 11px; }
+.plan-card-header .plan-status { display: inline-flex; margin: 0; }
+.plan-status { display: inline-flex; width: fit-content; padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.plan-status.draft { background: #f1f5f9; color: #475569; }
+.plan-status.approved { background: #dbeafe; color: #1d4ed8; }
+.plan-status.in-progress { background: #fef3c7; color: #92400e; }
+.plan-status.completed { background: #dcfce7; color: #15803d; }
+.plan-status.cancelled { background: #fee2e2; color: #b91c1c; }
+.plan-notes { margin: 0; padding: 0 13px 10px; color: #475569; font-size: 11px; white-space: pre-line; }
+.plan-items { border-top: 1px solid #f1f5f9; }
+.plan-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 11px 13px; border-bottom: 1px solid #f1f5f9; }
+.plan-item-main { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.plan-item-main strong { color: #1e293b; font-size: 11px; }
+.plan-item-main span, .plan-item-main small { color: #64748b; font-size: 10px; }
+.plan-item-meta { display: flex; align-items: flex-end; flex-direction: column; gap: 4px; }
+.plan-item-meta > strong { color: #1e293b; font-size: 11px; }
+.plan-item-meta > small { color: #64748b; font-size: 9px; }
+.plan-item-actions, .plan-footer-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+.plan-text-action { padding: 2px 3px; border: 0; background: transparent; color: #2563eb; font: inherit; font-size: 10px; font-weight: 600; cursor: pointer; }
+.plan-text-action:hover { text-decoration: underline; }
+.plan-text-action:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.primary-action:focus-visible, .secondary-action:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.plan-text-action.danger { color: #b91c1c; }
+.plan-text-action:disabled { opacity: .5; cursor: wait; }
+.plan-card-footer { flex-wrap: wrap; padding: 10px 13px; color: #64748b; font-size: 10px; }
+.plan-card-footer > span strong { margin-left: 3px; color: #1e293b; }
+.plan-footer-actions { margin-left: auto; }
+.plan-empty { padding: 14px; color: #64748b; font-size: 10px; }
+.plan-message { margin: 8px 12px; padding: 8px 10px; border-radius: 4px; font-size: 10px; }
+.plan-error { background: #fef2f2; color: #b91c1c; }
+.plan-success { background: #f0fdf4; color: #15803d; }
+.plan-modal { max-width: 540px; }
+.plan-modal .modal-body { gap: 12px; }
+.plan-modal .form-control { width: 100%; min-height: 34px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #1e293b; font: inherit; font-size: 12px; }
+.plan-modal .form-control:focus { outline: 2px solid #bfdbfe; border-color: #60a5fa; }
+.plan-modal .validation-message { color: #dc2626; font-size: 10px; }
+.plan-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.plan-modal-total { color: #475569; font-size: 12px; text-align: right; }
+.plan-modal-total strong { color: #1e293b; }
+
+@media (max-width: 650px) {
+    .plan-item { flex-direction: column; }
+    .plan-item-meta { align-items: flex-start; width: 100%; }
+    .plan-item-actions { justify-content: flex-start; }
+    .plan-text-action { min-height: 36px; padding: 6px 8px; }
+    .plan-form-row { grid-template-columns: 1fr; }
+    .plan-card-footer { align-items: flex-start; flex-direction: column; }
+    .plan-footer-actions { justify-content: flex-start; margin-left: 0; }
+}

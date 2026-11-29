@@ -20,14 +20,13 @@ public static class Formato
         $"RD${valor.ToString("#,##0.##", Cultura)}";
 
     /// <summary>
-    /// Convierte una fecha almacenada en UTC a la hora local del servidor
-    /// y la muestra como dd/MM/yyyy (formato usado en las tablas y el detalle).
+    /// Muestra una fecha sin hora tal como está almacenada, sin conversión de zona horaria.
     /// </summary>
     public static string Fecha(DateTime fecha) =>
-        fecha.ToLocalTime().ToString("dd/MM/yyyy", Cultura);
+        fecha.ToString("dd/MM/yyyy", Cultura);
 
     /// <summary>
-    /// Igual que <see cref="Fecha"/> pero incluye la hora (útil para pagos u otros registros).
+    /// Convierte una marca de tiempo UTC a la hora local y la muestra con fecha y hora.
     /// </summary>
     public static string FechaHora(DateTime fecha) =>
         fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Cultura);

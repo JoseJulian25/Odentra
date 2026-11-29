@@ -19,4 +19,5 @@ public class TratamientoRealizado
     public PiezaDental? PiezaDental { get; set; }
     public ConsultaClinica? ConsultaClinica { get; set; }
     public ICollection<Pago> Pagos { get; set; } = [];
+    public ICollection<PlanTratamientoItem> PlanesTratamientoItems { get; set; } = [];
 }

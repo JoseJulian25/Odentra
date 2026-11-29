@@ -84,6 +84,20 @@ public sealed class OdontogramaRepository(ApplicationDbContext dbContext) : IOdo
             .ToListAsync(cancellationToken)
             .ContinueWith(task => (IReadOnlyList<RegistroOdontograma>)task.Result, cancellationToken);
 
+    public async Task<IReadOnlyList<HistorialOdontograma>> GetHistoryByPieceAsync(
+        int pacienteId,
+        int piezaDentalId,
+        int cantidad,
+        CancellationToken cancellationToken = default) =>
+        await dbContext.HistorialOdontograma
+            .AsNoTracking()
+            .Include(history => history.Odontologo)
+            .Where(history => history.PacienteId == pacienteId && history.PiezaDentalId == piezaDentalId)
+            .OrderByDescending(history => history.Fecha)
+            .ThenByDescending(history => history.Id)
+            .Take(Math.Clamp(cantidad, 1, 50))
+            .ToListAsync(cancellationToken);
+
     /// <summary>
     /// El id del odontólogo que le corresponde a un usuario del sistema (para saber quién
     /// está haciendo el cambio). Devuelve null si ese usuario no es un odontólogo.
@@ -105,6 +119,14 @@ public sealed class OdontogramaRepository(ApplicationDbContext dbContext) : IOdo
         dbContext.RegistrosOdontograma
             .FirstOrDefaultAsync(record => record.PacienteId == pacienteId && record.PiezaDentalId == piezaDentalId, cancellationToken);
 
+    public Task<bool> ConsultaPerteneceAPacienteAsync(
+        int consultaId,
+        int pacienteId,
+        CancellationToken cancellationToken = default) =>
+        dbContext.ConsultasClinicas
+            .AsNoTracking()
+            .AnyAsync(consultation => consultation.Id == consultaId && consultation.PacienteId == pacienteId, cancellationToken);
+
     // =========================================================================================
     // 2) OPERACIONES DE ESCRITURA  →  guardan cambios en la base de datos
     // =========================================================================================
@@ -117,21 +139,27 @@ public sealed class OdontogramaRepository(ApplicationDbContext dbContext) : IOdo
         await dbContext.RegistrosOdontograma.AddAsync(record, cancellationToken);
 
     /// <summary>
-    /// Guarda el cambio de la pieza y su registro de auditoría como UNA SOLA operación.
+    /// Guarda el estado actual, su historial y el registro de auditoría como UNA SOLA operación.
     ///
     /// ¿Por qué una transacción? Porque son dos escrituras (el registro odontograma + la
     /// auditoría) que deben ocurrir juntas: si una falla, la otra se deshace. Así nunca queda
     /// un cambio clínico sin su rastro en la auditoría.
     /// </summary>
-    public async Task SaveChangesWithAuditAsync(RegistroAuditoria audit, CancellationToken cancellationToken = default)
+    public async Task SaveChangesWithAuditAsync(
+        RegistroOdontograma record,
+        HistorialOdontograma history,
+        RegistroAuditoria audit,
+        CancellationToken cancellationToken = default)
     {
         // Paso 1: abrir la transacción (el "todo o nada").
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        // Paso 2: guardar el cambio de la pieza dental.
+        // Paso 2: guardar el estado actual y el historial clínico.
+        dbContext.HistorialOdontograma.Add(history);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         // Paso 3: agregar el registro de auditoría y guardarlo también.
+        audit.EntidadId = record.Id;
         dbContext.RegistrosAuditoria.Add(audit);
         await dbContext.SaveChangesAsync(cancellationToken);
 

@@ -8,4 +8,6 @@ public class PiezaDental
 
     public ICollection<RegistroOdontograma> RegistrosOdontograma { get; set; } = [];
     public ICollection<TratamientoRealizado> TratamientosRealizados { get; set; } = [];
+    public ICollection<PlanTratamientoItem> PlanesTratamientoItems { get; set; } = [];
+    public ICollection<HistorialOdontograma> HistorialOdontograma { get; set; } = [];
 }

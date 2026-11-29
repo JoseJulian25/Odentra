@@ -20,6 +20,14 @@ public interface IHistoriaClinicaService
     Task<HistoriaClinicaDto?> GetByPatientAsync(int pacienteId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Resumen de alertas clínicas del paciente (alergias, enfermedades y medicamentos) para
+    /// mostrarlo donde se atiende. Devuelve null si el paciente no existe.
+    /// </summary>
+    Task<AlertasClinicasDto?> GetAlertasClinicasAsync(
+        int pacienteId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Guarda los datos clínicos de la historia clínica del paciente.
     /// </summary>
     Task SaveAsync(HistoriaClinicaDto model, CancellationToken cancellationToken = default);
@@ -64,4 +72,30 @@ public interface IHistoriaClinicaService
     /// lectura. Deja el cambio anotado en la auditoría.
     /// </summary>
     Task CerrarConsultaAsync(int consultaId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cancela una consulta clínica que sigue Abierta (para anular una consulta creada por
+    /// error). Una consulta cerrada no se puede cancelar. Deja el cambio en la auditoría.
+    /// </summary>
+    Task CancelarConsultaAsync(int consultaId, CancellationToken cancellationToken = default);
+
+    Task AgregarAddendumAsync(
+        int consultaId,
+        string texto,
+        CancellationToken cancellationToken = default);
+
+    Task SubirAdjuntoAsync(
+        int consultaId,
+        Stream contenido,
+        string nombre,
+        string tipoMime,
+        long tamano,
+        CancellationToken cancellationToken = default);
+
+    Task EliminarAdjuntoAsync(int adjuntoId, CancellationToken cancellationToken = default);
+
+    Task<ConsultaAdjuntoDescargaDto?> ObtenerAdjuntoAsync(
+        int consultaId,
+        int adjuntoId,
+        CancellationToken cancellationToken = default);
 }

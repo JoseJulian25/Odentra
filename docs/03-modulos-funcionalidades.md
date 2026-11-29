@@ -877,13 +877,38 @@ Podrá mostrar:
 
 ## 14.6. Reportes por usuario
 
-El contenido disponible dependerá del rol y permisos.
+La pantalla `/reportes` está protegida por el permiso `Reportes.Ver`. Cualquier
+usuario que tenga ese permiso puede consultar los cuatro reportes. La
+asignación del permiso a cada rol se administra desde el módulo de Roles y
+permisos.
 
-El Administrador tendrá acceso a los reportes generales.
+## 14.7. Pantalla de consulta
 
-El Recepcionista tendrá acceso a reportes administrativos.
+La pantalla `/reportes` está organizada como un centro de análisis:
 
-El Odontólogo tendrá acceso a reportes relacionados con su actividad clínica.
+* A la izquierda, una biblioteca con los cuatro tipos de reporte.
+* A la derecha, la configuración de filtros con rangos rápidos de fecha
+  (hoy, 7 días, 30 días, este mes, 3 meses, este año).
+* Al generar, se muestra un documento con el período y los filtros aplicados,
+  la fecha de generación, tarjetas KPI, la distribución por estado o método de
+  pago y la tabla de detalle con totales.
+
+Los reportes son de solo lectura: no modifican información ni se almacenan como
+entidades.
+
+## 14.8. Exportación a PDF
+
+Cada reporte generado se puede descargar en PDF mediante el botón
+"Exportar PDF". El documento incluye:
+
+* Encabezado con la marca Odentra, el título y el período.
+* Fecha de generación, usuario y cantidad de registros.
+* Filtros aplicados.
+* Tarjetas de resumen y distribución por estado o método de pago.
+* Tabla de detalle con totales y numeración de páginas.
+
+El PDF se genera en el servidor con los mismos datos y filtros que se están
+viendo en pantalla. La descarga está protegida por el permiso `Reportes.Ver`.
 
 ---
 

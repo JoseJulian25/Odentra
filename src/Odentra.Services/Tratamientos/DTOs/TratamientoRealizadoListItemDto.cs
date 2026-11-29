@@ -12,7 +12,7 @@ namespace Odentra.Services.Tratamientos.DTOs;
 /// <param name="Paciente">Nombre completo del paciente.</param>
 /// <param name="Tratamiento">Nombre del tratamiento del catálogo.</param>
 /// <param name="Odontologo">Nombre completo del odontólogo.</param>
-/// <param name="Fecha">Fecha del tratamiento (se muestra en hora local).</param>
+/// <param name="Fecha">Fecha del tratamiento, presentada sin conversión de zona horaria.</param>
 /// <param name="PiezaDental">Número FDI de la pieza, o null si es general.</param>
 /// <param name="Precio">Precio cobrado en este registro.</param>
 /// <param name="Pagado">Suma de los pagos registrados.</param>

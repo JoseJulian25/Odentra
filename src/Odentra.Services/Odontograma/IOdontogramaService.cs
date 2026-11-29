@@ -14,5 +14,16 @@ public interface IOdontogramaService
         string? searchTerm = null,
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<OdontogramaPiezaDto>> GetByPatientAsync(int pacienteId, CancellationToken cancellationToken = default);
-    Task SaveAsync(int pacienteId, int piezaDentalId, EstadoOdontograma estado, string? observaciones, string userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<HistorialOdontogramaDto>> GetHistoryByPieceAsync(
+        int pacienteId,
+        int piezaDentalId,
+        CancellationToken cancellationToken = default);
+    Task SaveAsync(
+        int pacienteId,
+        int piezaDentalId,
+        EstadoOdontograma estado,
+        string? observaciones,
+        string userId,
+        CancellationToken cancellationToken = default,
+        int? consultaId = null);
 }

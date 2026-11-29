@@ -9,4 +9,5 @@ public class Tratamiento
     public EstadoRegistro Estado { get; set; } = EstadoRegistro.Activo;
 
     public ICollection<TratamientoRealizado> TratamientosRealizados { get; set; } = [];
+    public ICollection<PlanTratamientoItem> PlanesTratamientoItems { get; set; } = [];
 }

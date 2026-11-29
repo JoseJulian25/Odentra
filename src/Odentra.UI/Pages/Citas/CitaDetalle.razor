@@ -67,6 +67,10 @@
             </div>
         </div>
 
+        @* Alertas clínicas: alergias, enfermedades y medicamentos del paciente, visibles
+           antes de atender la cita sin tener que entrar a la historia clínica. *@
+        <AlertasClinicas PacienteId="cita.PacienteId" />
+
         @if (!string.IsNullOrWhiteSpace(errorMessage))
         {
             <div class="feedback error">@errorMessage</div>
@@ -78,7 +82,7 @@
         {
             <div class="feedback success">
                 <span>@successMessage</span>
-                <a href="/historia-clinica/@cita.PacienteId">Ver historia clínica →</a>
+                <a href="/historia-clinica/@cita.PacienteId?consulta=@cita.ConsultaId">Ver consulta clínica →</a>
             </div>
         }
 
@@ -135,7 +139,7 @@
                     <div>
                         <dt>Consulta clínica</dt>
                         <dd>
-                            <a href="/historia-clinica/@cita.PacienteId">Ver historia clínica del paciente</a>
+                            <a href="/historia-clinica/@cita.PacienteId?consulta=@cita.ConsultaId">Ver consulta clínica</a>
                         </dd>
                     </div>
                 }
@@ -169,7 +173,7 @@
             <dl class="detail-grid">
                 <div>
                     <dt>Creada</dt>
-                    <dd>@cita.FechaCreacion.ToString("dd/MM/yyyy HH:mm:ss")</dd>
+                    <dd>@cita.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</dd>
                 </div>
             </dl>
         </section>
@@ -236,7 +240,7 @@
             // Historia Clínica). Se avisa al usuario y se le ofrece el enlace para completarla.
             if (nuevoEstado == EstadoCita.Atendida && cita?.ConsultaId.HasValue == true)
             {
-                successMessage = "Cita marcada como atendida. Se registró su consulta clínica (queda Abierta para que la completes).";
+                Navigation.NavigateTo($"/historia-clinica/{cita.PacienteId}?consulta={cita.ConsultaId.Value}");
             }
         }
         catch (InvalidOperationException exception)
@@ -245,8 +249,19 @@
         }
     }
 
-    // Al reprogramar se abre el formulario de citas para generar una cita nueva.
-    private void Reprogramar() => Navigation.NavigateTo("/cita/nuevo");
+    // La cita original se conserva; el formulario abre una cita nueva con sus datos precargados.
+    private void Reprogramar()
+    {
+        if (cita is null)
+        {
+            return;
+        }
+
+        var motivo = Uri.EscapeDataString(cita.Motivo ?? string.Empty);
+        var fecha = cita.Fecha.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Navigation.NavigateTo(
+            $"/cita/nuevo?paciente={cita.PacienteId}&odontologo={cita.OdontologoId}&fecha={fecha}&motivo={motivo}");
+    }
 
     // Una cita solo puede editarse mientras esté Programada o Confirmada.
     // Atendida, Cancelada y No asistió son estados finales: solo se pueden ver.

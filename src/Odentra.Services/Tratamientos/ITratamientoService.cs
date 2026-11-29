@@ -47,6 +47,10 @@ public interface ITratamientoService
         int tamanoPagina,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<TratamientoRealizadoListItemDto>> GetRealizadosPacienteAsync(
+        int pacienteId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Registra un tratamiento aplicado a un paciente y devuelve el Id generado.
     /// El estado inicial siempre es En proceso.
@@ -73,13 +77,14 @@ public interface ITratamientoService
 
     /// <summary>
     /// Cancela un tratamiento realizado. No se permite si está completado o si tiene pagos.
+    /// Si proviene de un plan, también actualiza el estado del ítem y del plan.
     /// </summary>
     Task CancelarRealizadoAsync(int id, CancellationToken cancellationToken = default);
 
-    /// <summary>Marca como completado un tratamiento que está en proceso. Los pagos no lo completan.</summary>
+    /// <summary>Marca como completado un tratamiento en proceso y sincroniza su ítem de plan asociado.</summary>
     Task MarcarCompletadoAsync(int id, CancellationToken cancellationToken = default);
 
-    /// <summary>Vuelve a poner en proceso un tratamiento completado.</summary>
+    /// <summary>Reabre un tratamiento completado y sincroniza su ítem de plan asociado.</summary>
     Task ReabrirRealizadoAsync(int id, CancellationToken cancellationToken = default);
 
     /// <summary>
