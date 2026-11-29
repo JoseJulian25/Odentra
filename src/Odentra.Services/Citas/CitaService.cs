@@ -180,9 +180,6 @@ public sealed class CitaService(
         if (model.Fecha == default)
             throw new InvalidOperationException("La fecha no es válida.");
 
-        if (model.Fecha.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-            throw new InvalidOperationException("Las citas solo pueden programarse de lunes a viernes.");
-
         if (model.HoraInicio == default || model.HoraFin == default)
             throw new InvalidOperationException("Las horas no son válidas.");
 
