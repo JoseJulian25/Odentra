@@ -9,6 +9,7 @@ using Odentra.Services.Autenticacion;
 using Odentra.Services.Autorizacion;
 using Odentra.Services.Odontograma;
 using Odentra.Services.Citas;
+using Odentra.Services.Configuracion;
 using Odentra.Services.Dashboard;
 using Odentra.Services.Odontologos;
 using Odentra.Services.Pacientes;
@@ -114,6 +115,8 @@ public static class DependencyInjection
         services.AddScoped<IReporteRepository, ReporteRepository>();
         services.AddScoped<IReporteService, ReporteService>();
         services.AddScoped<IReportePdfService, ReportePdfService>();
+        // Configuración institucional de la clínica (datos para facturas y documentos).
+        services.AddScoped<IInformacionClinicaService, InformacionClinicaService>();
 
         return services;
     }

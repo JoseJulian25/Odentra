@@ -20,6 +20,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TratamientoRealizado> TratamientosRealizados => Set<TratamientoRealizado>();
     public DbSet<Pago> Pagos => Set<Pago>();
     public DbSet<RegistroAuditoria> RegistrosAuditoria => Set<RegistroAuditoria>();
+    public DbSet<InformacionClinica> InformacionClinica => Set<InformacionClinica>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -230,6 +231,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .WithMany(user => user.RegistrosAuditoria)
                 .HasForeignKey(audit => audit.UsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InformacionClinica>(entity =>
+        {
+            entity.ToTable("InformacionClinica");
+            entity.HasKey(info => info.Id);
+            entity.Property(info => info.NombreComercial).HasMaxLength(150).IsRequired();
+            entity.Property(info => info.Rnc).HasMaxLength(20);
+            entity.Property(info => info.Eslogan).HasMaxLength(150);
+            entity.Property(info => info.Telefono).HasMaxLength(30).IsRequired();
+            entity.Property(info => info.Correo).HasMaxLength(150).IsRequired();
+            entity.Property(info => info.Horario).HasMaxLength(150);
+            entity.Property(info => info.Direccion).HasMaxLength(300).IsRequired();
+            entity.Property(info => info.FechaActualizacion).HasDefaultValueSql("SYSUTCDATETIME()");
         });
     }
 }
