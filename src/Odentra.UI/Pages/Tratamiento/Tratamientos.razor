@@ -337,9 +337,19 @@
                 <DataAnnotationsValidator />
 
                 <div class="modal-header">
-                    <h3 class="modal-title" id="catalogo-modal-title">
-                        @(catalogoForm.Id == 0 ? "Nuevo tratamiento" : $"Editar: {catalogoForm.Nombre}")
-                    </h3>
+                    <div class="modal-heading">
+                        <span class="modal-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2l2.4 7.4H22l-6 4.5 2.3 7.1-6.3-4.6-6.3 4.6L8 13.9 2 9.4h7.6z"></path>
+                            </svg>
+                        </span>
+                        <div>
+                            <h3 class="modal-title" id="catalogo-modal-title">
+                                @(catalogoForm.Id == 0 ? "Nuevo tratamiento" : $"Editar: {catalogoForm.Nombre}")
+                            </h3>
+                            <p class="modal-subtitle">Define el nombre, el precio base y el estado del tratamiento.</p>
+                        </div>
+                    </div>
                     <button type="button" class="modal-close-btn" @onclick="CerrarModales" aria-label="Cerrar">&times;</button>
                 </div>
 
@@ -406,9 +416,18 @@
                 <DataAnnotationsValidator />
 
                 <div class="modal-header">
-                    <h3 class="modal-title" id="realizado-modal-title">
-                        @(realizadoForm.Id == 0 ? "Registrar tratamiento realizado" : "Editar tratamiento realizado")
-                    </h3>
+                    <div class="modal-heading">
+                        <span class="modal-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 11l3 3L22 4"></path>
+                                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                            </svg>
+                        </span>
+                        <div>
+                            <h3 class="modal-title" id="realizado-modal-title">Registrar tratamiento realizado</h3>
+                            <p class="modal-subtitle">Asocia el tratamiento a un paciente y a un odontólogo.</p>
+                        </div>
+                    </div>
                     <button type="button" class="modal-close-btn" @onclick="CerrarModales" aria-label="Cerrar">&times;</button>
                 </div>
 
@@ -418,37 +437,17 @@
                 }
 
                 <div class="modal-body">
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label class="form-label" for="realizado-buscar-paciente">Buscar paciente</label>
-                            <input id="realizado-buscar-paciente"
-                                   type="search"
-                                   class="form-control"
-                                   placeholder="Nombre o apellido..."
-                                   disabled="@realizadoForm.TienePagos"
-                                   @bind="busquedaPaciente"
-                                   @bind:event="oninput" />
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label" for="realizado-paciente">Paciente</label>
-                            <InputSelect id="realizado-paciente"
-                                         @bind-Value="realizadoForm.PacienteId"
-                                         @bind-Value:after="OnPacienteCambiadoAsync"
-                                         disabled="@realizadoForm.TienePagos"
-                                         class="form-control">
-                                <option value="0">Seleccione un paciente...</option>
-                                @foreach (var paciente in PacientesFiltrados)
-                                {
-                                    <option value="@paciente.Id">@paciente.Nombre@(paciente.Activo ? string.Empty : " (inactivo)")</option>
-                                }
-                            </InputSelect>
-                            <ValidationMessage For="() => realizadoForm.PacienteId" class="field-error" />
-                            @if (realizadoForm.TienePagos)
+                    <div class="form-section-title">Participantes</div>
+                    <div class="form-group">
+                        <label class="form-label" for="realizado-paciente">Paciente</label>
+                        <InputSelect id="realizado-paciente" @bind-Value="realizadoForm.PacienteId" class="form-control">
+                            <option value="0">Seleccione un paciente...</option>
+                            @foreach (var paciente in catalogos.Pacientes)
                             {
-                                <p class="form-hint">El paciente no se puede cambiar porque el tratamiento ya tiene pagos registrados.</p>
+                                <option value="@paciente.Id">@paciente.Texto</option>
                             }
-                        </div>
+                        </InputSelect>
+                        <ValidationMessage For="() => realizadoForm.PacienteId" class="field-error" />
                     </div>
 
                     @* Alertas del paciente elegido: se muestran antes de guardar el tratamiento
@@ -487,17 +486,8 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="realizado-consulta">Consulta (opcional)</label>
-                        <InputSelect id="realizado-consulta" @bind-Value="realizadoForm.ConsultaId" class="form-control">
-                            <option value="">Sin consulta asociada</option>
-                            @foreach (var consulta in consultasPaciente)
-                            {
-                                <option value="@consulta.Id">@Formato.Fecha(consulta.Fecha) · @consulta.Motivo</option>
-                            }
-                        </InputSelect>
-                    </div>
-
+                    @* Fecha (no futura) y pieza dental opcional. *@
+                    <div class="form-section-title">Detalles clínicos</div>
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label" for="realizado-fecha">Fecha</label>
@@ -520,27 +510,31 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="realizado-precio">Precio (RD$)</label>
-                        <InputNumber id="realizado-precio"
-                                     @bind-Value="realizadoForm.Precio"
-                                     step="0.01"
-                                     class="form-control" />
-                        <ValidationMessage For="() => realizadoForm.Precio" class="field-error" />
-                        @if (realizadoForm.Id == 0)
-                        {
-                            <p class="form-hint">
-                                El tratamiento se registrará <strong>En proceso</strong>. Se marca como completado manualmente desde su detalle.
-                            </p>
-                        }
-                        else
-                        {
-                            <p class="form-hint">
-                                El precio no puede quedar por debajo de lo ya pagado.
-                            </p>
-                        }
+                    @* Precio final y estado clínico inicial. *@
+                    <div class="form-section-title">Facturación y estado</div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="realizado-precio">Precio (RD$)</label>
+                            <InputNumber id="realizado-precio"
+                                         @bind-Value="realizadoForm.Precio"
+                                         step="0.01"
+                                         class="form-control" />
+                            <ValidationMessage For="() => realizadoForm.Precio" class="field-error" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="realizado-estado">Estado</label>
+                            <InputSelect id="realizado-estado" @bind-Value="realizadoForm.Estado" class="form-control">
+                                <option value="@EstadoTratamiento.Pendiente">Pendiente</option>
+                                <option value="@EstadoTratamiento.EnProceso">En proceso</option>
+                                <option value="@EstadoTratamiento.Completado">Completado</option>
+                                <option value="@EstadoTratamiento.Cancelado">Cancelado</option>
+                            </InputSelect>
+                        </div>
                     </div>
 
+                    @* Notas clínicas opcionales. *@
+                    <div class="form-section-title">Notas</div>
                     <div class="form-group">
                         <label class="form-label" for="realizado-observaciones">Observaciones</label>
                         <InputTextArea id="realizado-observaciones"
