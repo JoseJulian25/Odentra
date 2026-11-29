@@ -1,106 +1,325 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
 @using Odentra.Services.Autenticacion
 
 <div class="app-shell">
-    <aside class="app-sidebar @(sidebarOpen ? "is-open" : "")">
+    <aside class="app-sidebar @(sidebarOpen ? "is-open" : "")" aria-label="Barra lateral">
         <div class="sidebar-brand">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                <path d="M9.5 10.5c0-.8.7-1.5 1.5-1.5h2c.8 0 1.5.7 1.5 1.5v1.5c0 .8-.7 1.5-1.5 1.5h-2c-.8 0-1.5-.7-1.5-1.5v-1.5z"></path>
-            </svg>
-            <div>
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="@Icono("tooth")" />
+                </svg>
+            </span>
+            <div class="brand-copy">
                 <strong>Odentra</strong>
                 <span>Sistema de gestión</span>
             </div>
         </div>
 
         <nav class="sidebar-nav" aria-label="Navegación principal">
-            <span class="nav-section">General</span>
-            <NavLink href="/" Match="NavLinkMatch.All" class="nav-item">
-                <span class="nav-icon">▦</span>
-                Inicio
-            </NavLink>
+            <div class="nav-group @(EstaAbierto("general") ? "is-open" : "")">
+                <button type="button" class="nav-group-toggle"
+                        aria-expanded="@(EstaAbierto("general") ? "true" : "false")"
+                        @onclick='() => ToggleGrupo("general")'>
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="@Icono("dashboard")" />
+                    </svg>
+                    <span class="nav-group-label">General</span>
+                    <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+                <div class="nav-group-body">
+                    <div class="nav-group-items">
+                        <NavLink href="/" Match="NavLinkMatch.All" class="nav-item" @onclick="CloseSidebar">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="@Icono("home")" />
+                            </svg>
+                            <span>Inicio</span>
+                        </NavLink>
+                    </div>
+                </div>
+            </div>
 
             @if (HasPermission("Pacientes.Ver") || HasPermission("Odontologos.Ver") || HasPermission("Citas.Ver"))
             {
-                <span class="nav-section">Gestión</span>
-                @if (HasPermission("Pacientes.Ver"))
-                {
-                    <NavLink href="/pacientes" class="nav-item"><span class="nav-icon">◉</span>Pacientes</NavLink>
-                }
-                @if (HasPermission("Odontologos.Ver"))
-                {
-                    <NavLink href="/odontologo" class="nav-item"><span class="nav-icon">✚</span>Odontólogos</NavLink>
-                }
-                @if (HasPermission("Citas.Ver"))
-                {
-                    <NavLink href="/cita" class="nav-item"><span class="nav-icon">□</span>Citas</NavLink>
-                }
+                <div class="nav-group @(EstaAbierto("gestion") ? "is-open" : "")">
+                    <button type="button" class="nav-group-toggle"
+                            aria-expanded="@(EstaAbierto("gestion") ? "true" : "false")"
+                            @onclick='() => ToggleGrupo("gestion")'>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="@Icono("layers")" />
+                        </svg>
+                        <span class="nav-group-label">Gestión</span>
+                        <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="nav-group-body">
+                        <div class="nav-group-items">
+                            @if (HasPermission("Pacientes.Ver"))
+                            {
+                                <NavLink href="/pacientes" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("users")" />
+                                    </svg>
+                                    <span>Pacientes</span>
+                                </NavLink>
+                            }
+                            @if (HasPermission("Odontologos.Ver"))
+                            {
+                                <NavLink href="/odontologo" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("stethoscope")" />
+                                    </svg>
+                                    <span>Odontólogos</span>
+                                </NavLink>
+                            }
+                            @if (HasPermission("Citas.Ver"))
+                            {
+                                <NavLink href="/cita" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("calendar")" />
+                                    </svg>
+                                    <span>Citas</span>
+                                </NavLink>
+                            }
+                        </div>
+                    </div>
+                </div>
             }
 
             @if (HasPermission("HistoriaClinica.Ver") || HasPermission("Odontograma.Ver") || HasPermission("Tratamientos.Ver"))
             {
-                <span class="nav-section">Clínica</span>
-                @if (HasPermission("HistoriaClinica.Ver"))
-                {
-                    <NavLink href="/historia-clinica" class="nav-item"><span class="nav-icon">▤</span>Historia clínica</NavLink>
-                }
-                @if (HasPermission("Odontograma.Ver"))
-                {
-                    <NavLink href="/odontograma" class="nav-item"><span class="nav-icon">◌</span>Odontograma</NavLink>
-                }
-                @if (HasPermission("Tratamientos.Ver"))
-                {
-                    <NavLink href="/tratamientos" class="nav-item"><span class="nav-icon">✥</span>Tratamientos</NavLink>
-                }
+                <div class="nav-group @(EstaAbierto("clinica") ? "is-open" : "")">
+                    <button type="button" class="nav-group-toggle"
+                            aria-expanded="@(EstaAbierto("clinica") ? "true" : "false")"
+                            @onclick='() => ToggleGrupo("clinica")'>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="@Icono("heart-pulse")" />
+                        </svg>
+                        <span class="nav-group-label">Clínica</span>
+                        <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="nav-group-body">
+                        <div class="nav-group-items">
+                            @if (HasPermission("HistoriaClinica.Ver"))
+                            {
+                                <NavLink href="/historia-clinica" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("clipboard")" />
+                                    </svg>
+                                    <span>Historia clínica</span>
+                                </NavLink>
+                            }
+                            @if (HasPermission("Odontograma.Ver"))
+                            {
+                                <NavLink href="/odontograma" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("tooth")" />
+                                    </svg>
+                                    <span>Odontograma</span>
+                                </NavLink>
+                            }
+                            @if (HasPermission("Tratamientos.Ver"))
+                            {
+                                <NavLink href="/tratamientos" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("activity")" />
+                                    </svg>
+                                    <span>Tratamientos</span>
+                                </NavLink>
+                            }
+                        </div>
+                    </div>
+                </div>
             }
 
             @if (HasPermission("Pagos.Ver"))
             {
-                <span class="nav-section">Finanzas</span>
-                <NavLink href="/pagos" class="nav-item"><span class="nav-icon">¤</span>Pagos</NavLink>
+                <div class="nav-group @(EstaAbierto("finanzas") ? "is-open" : "")">
+                    <button type="button" class="nav-group-toggle"
+                            aria-expanded="@(EstaAbierto("finanzas") ? "true" : "false")"
+                            @onclick='() => ToggleGrupo("finanzas")'>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="@Icono("banknote")" />
+                        </svg>
+                        <span class="nav-group-label">Finanzas</span>
+                        <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="nav-group-body">
+                        <div class="nav-group-items">
+                            <NavLink href="/pagos" class="nav-item" @onclick="CloseSidebar">
+                                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="@Icono("credit-card")" />
+                                </svg>
+                                <span>Pagos</span>
+                            </NavLink>
+                        </div>
+                    </div>
+                </div>
             }
 
             @if (HasPermission("Usuarios.Ver") || HasPermission("Roles.Ver"))
             {
-                <span class="nav-section">Administración</span>
-                @if (HasPermission("Usuarios.Ver"))
-                {
-                    <NavLink href="/usuarios" class="nav-item"><span class="nav-icon">◎</span>Usuarios</NavLink>
-                }
-                @if (HasPermission("Roles.Ver"))
-                {
-                    <NavLink href="/roles" class="nav-item"><span class="nav-icon">⚿</span>Roles y permisos</NavLink>
-                }
+                <div class="nav-group @(EstaAbierto("administracion") ? "is-open" : "")">
+                    <button type="button" class="nav-group-toggle"
+                            aria-expanded="@(EstaAbierto("administracion") ? "true" : "false")"
+                            @onclick='() => ToggleGrupo("administracion")'>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="@Icono("shield")" />
+                        </svg>
+                        <span class="nav-group-label">Administración</span>
+                        <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="nav-group-body">
+                        <div class="nav-group-items">
+                            @if (HasPermission("Usuarios.Ver"))
+                            {
+                                <NavLink href="/usuarios" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("user")" />
+                                    </svg>
+                                    <span>Usuarios</span>
+                                </NavLink>
+                            }
+                            @if (HasPermission("Roles.Ver"))
+                            {
+                                <NavLink href="/roles" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("shield-check")" />
+                                    </svg>
+                                    <span>Roles y permisos</span>
+                                </NavLink>
+                            }
+                        </div>
+                    </div>
+                </div>
             }
 
             @if (HasPermission("Auditoria.Ver") || HasPermission("Reportes.Ver"))
             {
-                <span class="nav-section">Transversal</span>
-                @if (HasPermission("Auditoria.Ver"))
-                {
-                    <NavLink href="/auditoria" class="nav-item"><span class="nav-icon">≡</span>Auditoría</NavLink>
-                }
-                @if (HasPermission("Reportes.Ver"))
-                {
-                    <NavLink href="/reportes" class="nav-item"><span class="nav-icon">▥</span>Reportes</NavLink>
-
-                }
+                <div class="nav-group @(EstaAbierto("transversal") ? "is-open" : "")">
+                    <button type="button" class="nav-group-toggle"
+                            aria-expanded="@(EstaAbierto("transversal") ? "true" : "false")"
+                            @onclick='() => ToggleGrupo("transversal")'>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="@Icono("scan")" />
+                        </svg>
+                        <span class="nav-group-label">Transversal</span>
+                        <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="nav-group-body">
+                        <div class="nav-group-items">
+                            @if (HasPermission("Auditoria.Ver"))
+                            {
+                                <NavLink href="/auditoria" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("history")" />
+                                    </svg>
+                                    <span>Auditoría</span>
+                                </NavLink>
+                            }
+                            @if (HasPermission("Reportes.Ver"))
+                            {
+                                <NavLink href="/reportes" class="nav-item" @onclick="CloseSidebar">
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="@Icono("chart")" />
+                                    </svg>
+                                    <span>Reportes</span>
+                                </NavLink>
+                            }
+                        </div>
+                    </div>
+                </div>
             }
 
-            @* --- SECCIÓN DE CONFIGURACIÓN --- *@
-            <span class="nav-section">Configuración</span>
-            <NavLink href="/clinica" class="nav-item">
-                <span class="nav-icon">⌸</span>
-                Datos de la clínica
-            </NavLink>
+            <div class="nav-group @(EstaAbierto("configuracion") ? "is-open" : "")">
+                <button type="button" class="nav-group-toggle"
+                        aria-expanded="@(EstaAbierto("configuracion") ? "true" : "false")"
+                        @onclick='() => ToggleGrupo("configuracion")'>
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="@Icono("sliders")" />
+                    </svg>
+                    <span class="nav-group-label">Configuración</span>
+                    <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+                <div class="nav-group-body">
+                    <div class="nav-group-items">
+                        <NavLink href="/clinica" class="nav-item" @onclick="CloseSidebar">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="@Icono("building")" />
+                            </svg>
+                            <span>Datos de la clínica</span>
+                        </NavLink>
+                    </div>
+                </div>
+            </div>
 
-            @* --- SECCIÓN DE AYUDA --- *@
-            <span class="nav-section"> Ayuda </span>
-            <NavLink  href="/centro-ayuda" class="nav-item">
-                    <span class="nav-icon">❓</span>
-                    Centro de Ayuda
-                </NavLink>
+            <div class="nav-group @(EstaAbierto("ayuda") ? "is-open" : "")">
+                <button type="button" class="nav-group-toggle"
+                        aria-expanded="@(EstaAbierto("ayuda") ? "true" : "false")"
+                        @onclick='() => ToggleGrupo("ayuda")'>
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="@Icono("help")" />
+                    </svg>
+                    <span class="nav-group-label">Ayuda</span>
+                    <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+                <div class="nav-group-body">
+                    <div class="nav-group-items">
+                        <NavLink href="/centro-ayuda" class="nav-item" @onclick="CloseSidebar">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="@Icono("life-buoy")" />
+                            </svg>
+                            <span>Centro de Ayuda</span>
+                        </NavLink>
+                    </div>
+                </div>
+            </div>
         </nav>
 
         <div class="sidebar-user">
@@ -109,7 +328,14 @@
                 <strong>@UserName</strong>
                 <span>@UserRole</span>
             </div>
-            <a class="logout-button" href="/account/logout" aria-label="Cerrar sesión" title="Cerrar sesión">↪</a>
+            <a class="logout-button" href="/account/logout" aria-label="Cerrar sesión" title="Cerrar sesión">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <path d="m16 17 5-5-5-5" />
+                    <path d="M21 12H9" />
+                </svg>
+            </a>
         </div>
     </aside>
 
@@ -119,6 +345,16 @@
     }
 
     <div class="app-main">
+        <div class="mobile-bar">
+            <button type="button" class="menu-button" @onclick="ToggleSidebar" aria-label="Abrir navegación">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+            <span class="mobile-title">@CurrentTitle</span>
+        </div>
+
         <main class="app-content">
             @Body
         </main>
@@ -132,6 +368,33 @@
 </div>
 
 @code {
+    private static readonly IReadOnlyDictionary<string, string> Iconos = new Dictionary<string, string>
+    {
+        ["home"] = "M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10",
+        ["dashboard"] = "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
+        ["layers"] = "M12 2 2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
+        ["heart-pulse"] = "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27",
+        ["banknote"] = "M2 6h20v12H2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 12h.01 M18 12h.01",
+        ["shield"] = "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+        ["scan"] = "M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2",
+        ["sliders"] = "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6",
+        ["help"] = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01",
+        ["life-buoy"] = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4.93 4.93l4.24 4.24 M14.83 14.83l4.24 4.24 M14.83 9.17l4.24-4.24 M4.93 19.07l4.24-4.24",
+        ["users"] = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
+        ["stethoscope"] = "M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3 M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4 M20 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+        ["calendar"] = "M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+        ["clipboard"] = "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1z M12 11h4 M12 16h4 M8 11h.01 M8 16h.01",
+        ["tooth"] = "M12 3c-2 0-3 1-4.5 1S4.5 3 4 5c-.6 2.5.2 4.4.8 6.5.4 1.4.6 3.3.9 5.1.2 1.2.4 2.4 1.4 2.4 1.1 0 1.3-1.4 1.6-2.9.3-1.5.5-2.6 1.8-2.6s1.5 1.1 1.8 2.6c.3 1.5.5 2.9 1.6 2.9 1 0 1.2-1.2 1.4-2.4.3-1.8.5-3.7.9-5.1.6-2.1 1.4-4 .8-6.5C19.5 3 17.5 4 16.5 4S14 3 12 3Z",
+        ["activity"] = "M22 12h-4l-3 9L9 3l-3 9H2",
+        ["credit-card"] = "M2 5h20v14H2z M2 10h20",
+        ["user"] = "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+        ["shield-check"] = "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4",
+        ["history"] = "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2",
+        ["chart"] = "M3 3v18h18 M18 17V9 M13 17V5 M8 17v-3",
+        ["building"] = "M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2 M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2 M10 6h4 M10 10h4 M10 14h4 M10 18h4"
+    };
+
+    private readonly HashSet<string> gruposAbiertos = new(StringComparer.OrdinalIgnoreCase);
     private bool sidebarOpen;
     private string UserName = "Usuario";
     private string UserRole = "Sin rol";
@@ -142,7 +405,7 @@
     {
         var uri when uri.Contains("pacientes") => "Pacientes",
         var uri when uri.Contains("odontologos") => "Odontólogos",
-        var uri when uri.Contains("cita") => "Citas", // Se ajustó "citas" por "cita" para coincidir con tus rutas
+        var uri when uri.Contains("cita") => "Citas",
         var uri when uri.Contains("historia") => "Historia clínica",
         var uri when uri.Contains("odontograma") => "Odontograma",
         var uri when uri.Contains("tratamientos") => "Tratamientos",
@@ -151,7 +414,8 @@
         var uri when uri.Contains("roles") => "Roles y permisos",
         var uri when uri.Contains("auditoria") => "Auditoría",
         var uri when uri.Contains("reportes") => "Reportes",
-        var uri when uri.Contains("empresa") => "La Empresa", // Mapeo de título para la nueva página
+        var uri when uri.Contains("clinica") => "Datos de la clínica",
+        var uri when uri.Contains("centro-ayuda") => "Centro de Ayuda",
         _ => "Dashboard"
     };
 
@@ -166,6 +430,9 @@
 
     protected override async Task OnInitializedAsync()
     {
+        AbrirGrupoDeRuta();
+        Navigation.LocationChanged += OnLocationChanged;
+
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         var user = authenticationState.User;
         CurrentUser = user;
@@ -189,11 +456,68 @@
         CurrentUserService.Establecer(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, UserName);
     }
 
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => AbrirGrupoDeRuta();
+
+    private bool EstaAbierto(string clave) => gruposAbiertos.Contains(clave);
+
+    private void ToggleGrupo(string clave)
+    {
+        var estabaAbierto = gruposAbiertos.Contains(clave);
+        gruposAbiertos.Clear();
+
+        if (!estabaAbierto)
+        {
+            gruposAbiertos.Add(clave);
+        }
+    }
+
+    private void AbrirGrupoDeRuta()
+    {
+        var clave = ClaveGrupoDeRuta();
+        if (clave is null)
+        {
+            return;
+        }
+
+        gruposAbiertos.Clear();
+        gruposAbiertos.Add(clave);
+    }
+
+    private string? ClaveGrupoDeRuta()
+    {
+        var ruta = Navigation.ToBaseRelativePath(Navigation.Uri)
+            .Split('?', '#')[0]
+            .Trim('/')
+            .ToLowerInvariant();
+
+        return ruta switch
+        {
+            "" => "general",
+            var r when r.StartsWith("pacientes") || r.StartsWith("odontologo") || r.StartsWith("cita") => "gestion",
+            var r when r.StartsWith("historia-clinica") || r.StartsWith("odontograma") || r.StartsWith("tratamientos") => "clinica",
+            var r when r.StartsWith("pagos") => "finanzas",
+            var r when r.StartsWith("usuarios") || r.StartsWith("roles") => "administracion",
+            var r when r.StartsWith("auditoria") || r.StartsWith("reportes") => "transversal",
+            var r when r.StartsWith("clinica") => "configuracion",
+            var r when r.StartsWith("centro-ayuda") => "ayuda",
+            _ => null
+        };
+    }
+
     private void ToggleSidebar() => sidebarOpen = !sidebarOpen;
+
     private void CloseSidebar() => sidebarOpen = false;
 
     private bool HasPermission(string permission) =>
         CurrentUser.HasClaim(PermissionCatalog.ClaimType, permission);
+
+    private static string Icono(string clave) =>
+        Iconos.TryGetValue(clave, out var ruta) ? ruta : Iconos["home"];
 
     private static string GetInitials(string name)
     {
