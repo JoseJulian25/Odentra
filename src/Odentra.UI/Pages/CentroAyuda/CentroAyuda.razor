@@ -1,12 +1,13 @@
 ﻿@page "/centro-ayuda"
 @rendermode InteractiveServer
+@using System.Security.Claims
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Centro de Ayuda · Odentra</PageTitle>
 
 <div class="help-page">
 
-    @* ================= HERO =================
-       Encabezado principal con buscador interactivo que filtra los temas de ayuda. *@
+    @* ================= HERO ================= *@
     <section class="help-hero">
         <div class="hero-content">
             <span class="hero-eyebrow">
@@ -15,8 +16,8 @@
             </span>
             <h1>¿En qué podemos ayudarte?</h1>
             <p>
-                Encuentra respuestas, guías paso a paso y soluciones a los problemas
-                más comunes del sistema. Todo en un mismo lugar.
+                Encuentra guías paso a paso, preguntas frecuentes y soluciones sobre el flujo clínico,
+                expedientes, pendientes, planes de tratamiento, reportes y administración del sistema.
             </p>
 
             <div class="hero-search">
@@ -27,7 +28,7 @@
                 <input type="text"
                        value="@busqueda"
                        @oninput="OnBuscar"
-                       placeholder="Busca una guía, una pregunta o un problema..."
+                       placeholder="Busca por módulo o tema: expediente, pendientes, plan, adjuntos, PDF..."
                        aria-label="Buscar en el centro de ayuda" />
                 @if (!string.IsNullOrWhiteSpace(busqueda))
                 {
@@ -39,16 +40,16 @@
 
             <div class="hero-stats">
                 <div class="hero-stat">
-                    <strong>Guías paso a paso</strong>
-                    <span>Aprende cada módulo</span>
+                    <strong>12 guías paso a paso</strong>
+                    <span>Flujos clínicos y de gestión</span>
                 </div>
                 <div class="hero-stat">
-                    <strong>Respuestas rápidas</strong>
-                    <span>Preguntas frecuentes</span>
+                    <strong>Preguntas por módulo</strong>
+                    <span>Respuestas claras y rápidas</span>
                 </div>
                 <div class="hero-stat">
                     <strong>Soporte dedicado</strong>
-                    <span>Estamos para ayudarte</span>
+                    <span>Diagnóstico y contacto directo</span>
                 </div>
             </div>
         </div>
@@ -61,6 +62,44 @@
         </div>
     </section>
 
+    @* ================= COINCIDENCIAS RÁPIDAS AL BUSCAR ================= *@
+    @if (!string.IsNullOrWhiteSpace(busqueda))
+    {
+        <section class="search-matches-panel" aria-label="Coincidencias sugeridas">
+            <div class="panel-heading panel-heading-row">
+                <div>
+                    <h2>Temas relacionados con "@busqueda.Trim()"</h2>
+                    <p>Sugerencias directas según tu búsqueda.</p>
+                </div>
+                <span class="results-count">
+                    @SugerenciasFiltradas.Count @(SugerenciasFiltradas.Count == 1 ? "tema" : "temas")
+                </span>
+            </div>
+
+            @if (SugerenciasFiltradas.Count == 0)
+            {
+                <div class="search-matches-empty">
+                    No encontramos coincidencias directas. Prueba con palabras como
+                    <strong>expediente</strong>, <strong>pendientes</strong>, <strong>plan</strong>,
+                    <strong>adjuntos</strong>, <strong>odontograma</strong>, <strong>reportes</strong> o <strong>permisos</strong>.
+                </div>
+            }
+            else
+            {
+                <div class="search-matches-grid">
+                    @foreach (var item in SugerenciasFiltradas)
+                    {
+                        <a href="@item.Href" class="search-match-item">
+                            <span class="match-badge">@item.Seccion</span>
+                            <strong>@item.Titulo</strong>
+                            <small>@item.Resumen</small>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    }
+
     @* ================= TARJETAS DE AYUDA ================= *@
     <div class="section-heading">
         <div>
@@ -70,7 +109,7 @@
         @if (!string.IsNullOrWhiteSpace(busqueda))
         {
             <span class="results-count">
-                @TemasFiltrados.Count @(TemasFiltrados.Count == 1 ? "resultado" : "resultados")
+                @TemasFiltrados.Count @(TemasFiltrados.Count == 1 ? "categoría" : "categorías")
             </span>
         }
     </div>
@@ -84,8 +123,8 @@
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
             </div>
-            <strong>No encontramos resultados para "@busqueda"</strong>
-            <span>Prueba con otra palabra o explora todas las categorías.</span>
+            <strong>No encontramos categorías para "@busqueda"</strong>
+            <span>Prueba con otra palabra o explora todas las categorías disponibles.</span>
             <button type="button" class="btn-secondary" @onclick="LimpiarBusqueda">Ver todo el contenido</button>
         </div>
     }
@@ -147,65 +186,143 @@
         </div>
     }
 
-    @* ================= ACCESOS RÁPIDOS =================
-       Atajos a los módulos más utilizados del sistema. *@
+    @* ================= FLUJO CLÍNICO INTEGRADO ================= *@
+    <section class="workflow-banner" aria-label="Flujo clínico integrado">
+        <div class="workflow-copy">
+            <span class="workflow-eyebrow">Flujo principal en Odentra</span>
+            <h2>Del agendamiento al expediente cronológico</h2>
+            <p>
+                Cada módulo trabaja conectado: al atender una cita se abre su consulta clínica con alertas de alergias,
+                puedes estructurar un plan de tratamiento, ejecutar piezas, registrar pagos y revisar toda la cronología
+                desde el <strong>Expediente</strong> del paciente o la bandeja de <strong>Pendientes</strong>.
+            </p>
+        </div>
+
+        <ol class="workflow-steps">
+            <li><span>1</span><strong>Cita atendida</strong></li>
+            <li><span>2</span><strong>Consulta y alertas</strong></li>
+            <li><span>3</span><strong>Plan estructurado</strong></li>
+            <li><span>4</span><strong>Tratamiento y pago</strong></li>
+            <li><span>5</span><strong>Expediente y pendientes</strong></li>
+        </ol>
+
+        <div class="workflow-action">
+            <a href="/centro-ayuda/guias" class="btn-secondary">Ver guía del flujo completo</a>
+        </div>
+    </section>
+
+    @* ================= ACCESOS RÁPIDOS ================= *@
     <section class="info-panel">
         <div class="panel-heading">
             <div>
                 <h2>Accesos rápidos a módulos</h2>
-                <p>Ve directamente a la sección que necesitas.</p>
+                <p>Módulos habilitados para tu usuario. Ve directamente a la sección que necesitas.</p>
             </div>
         </div>
 
         <div class="quick-grid">
-            @foreach (var acceso in AccesosRapidos)
+            @foreach (var acceso in AccesosDisponibles)
             {
                 <a href="@acceso.Href" class="quick-link">
                     <span class="quick-icon">
-                        @if (acceso.Icon == "paciente")
+                        @switch (acceso.Icon)
                         {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                                <circle cx="12" cy="7" r="4" />
-                            </svg>
-                        }
-                        else if (acceso.Icon == "cita")
-                        {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="4" width="18" height="18" rx="2" />
-                                <line x1="16" y1="2" x2="16" y2="6" />
-                                <line x1="8" y1="2" x2="8" y2="6" />
-                                <line x1="3" y1="10" x2="21" y2="10" />
-                            </svg>
-                        }
-                        else if (acceso.Icon == "tratamiento")
-                        {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 5v14" />
-                                <path d="M5 12h14" />
-                            </svg>
-                        }
-                        else if (acceso.Icon == "pago")
-                        {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="2" y="5" width="20" height="14" rx="2" />
-                                <line x1="2" y1="10" x2="22" y2="10" />
-                            </svg>
-                        }
-                        else if (acceso.Icon == "historia")
-                        {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                            </svg>
-                        }
-                        else
-                        {
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="3" width="18" height="18" rx="2" />
-                                <path d="M3 9h18" />
-                                <path d="M9 21V9" />
-                            </svg>
+                            case "inicio":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                                    <polyline points="9 22 9 12 15 12 15 22" />
+                                </svg>
+                                break;
+                            case "paciente":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                                break;
+                            case "odontologo":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+                                    <path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4" />
+                                    <circle cx="20" cy="8" r="2" />
+                                </svg>
+                                break;
+                            case "cita":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                                    <line x1="16" y1="2" x2="16" y2="6" />
+                                    <line x1="8" y1="2" x2="8" y2="6" />
+                                    <line x1="3" y1="10" x2="21" y2="10" />
+                                </svg>
+                                break;
+                            case "historia":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="8" y1="13" x2="16" y2="13" />
+                                    <line x1="8" y1="17" x2="13" y2="17" />
+                                </svg>
+                                break;
+                            case "pendientes":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 6h11" />
+                                    <path d="M9 12h11" />
+                                    <path d="M9 18h11" />
+                                    <path d="M3 6l1.5 1.5L7 5" />
+                                    <path d="M3 12l1.5 1.5L7 11" />
+                                    <path d="M3 18l1.5 1.5L7 17" />
+                                </svg>
+                                break;
+                            case "odontograma":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 3c-2 0-3 1-4.5 1S4.5 3 4 5c-.6 2.5.2 4.4.8 6.5.4 1.4.6 3.3.9 5.1.2 1.2.4 2.4 1.4 2.4 1.1 0 1.3-1.4 1.6-2.9.3-1.5.5-2.6 1.8-2.6s1.5 1.1 1.8 2.6c.3 1.5.5 2.9 1.6 2.9 1 0 1.2-1.2 1.4-2.4.3-1.8.5-3.7.9-5.1.6-2.1 1.4-4 .8-6.5C19.5 3 17.5 4 16.5 4S14 3 12 3Z" />
+                                </svg>
+                                break;
+                            case "tratamiento":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                                </svg>
+                                break;
+                            case "pago":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                                    <line x1="2" y1="10" x2="22" y2="10" />
+                                </svg>
+                                break;
+                            case "reporte":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 3v18h18" />
+                                    <path d="M18 17V9" />
+                                    <path d="M13 17V5" />
+                                    <path d="M8 17v-3" />
+                                </svg>
+                                break;
+                            case "clinica":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+                                    <path d="M10 6h4M10 10h4M10 14h4" />
+                                </svg>
+                                break;
+                            case "usuario":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                    <circle cx="9" cy="7" r="4" />
+                                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                                </svg>
+                                break;
+                            case "rol":
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                    <polyline points="9 12 11 14 15 10" />
+                                </svg>
+                                break;
+                            default:
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                    <path d="M12 7v5l4 2" />
+                                </svg>
+                                break;
                         }
                     </span>
                     <span class="quick-copy">
@@ -223,7 +340,7 @@
             <div class="panel-heading">
                 <div>
                     <h2>Contacto de soporte</h2>
-                    <p>Nuestro equipo puede ayudarte con casos específicos.</p>
+                    <p>Nuestro equipo puede ayudarte con casos específicos de operación o permisos.</p>
                 </div>
             </div>
 
@@ -276,8 +393,8 @@
             <span class="tip-badge">Consejo</span>
             <h3>Antes de reportar un problema</h3>
             <p>
-                Ten a mano tu nombre de usuario, el módulo donde ocurrió el inconveniente
-                y el mensaje de error. Esto nos permite darte una solución más rápida.
+                Ten a mano tu usuario, el módulo exacto (por ejemplo Historia clínica, Pendientes o Pagos),
+                qué acción intentabas realizar y el mensaje mostrado. Desde soporte puedes preparar el resumen en segundos.
             </p>
             <a href="/centro-ayuda/problemas" class="tip-link">
                 Ver soluciones frecuentes
@@ -294,6 +411,13 @@
 
 @code {
     private string busqueda = string.Empty;
+    private ClaimsPrincipal currentUser = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUser = authenticationState.User;
+    }
 
     private void OnBuscar(ChangeEventArgs args)
     {
@@ -303,6 +427,30 @@
     private void LimpiarBusqueda()
     {
         busqueda = string.Empty;
+    }
+
+    private bool TienePermiso(string? permission)
+    {
+        if (string.IsNullOrWhiteSpace(permission))
+        {
+            return currentUser.Identity?.IsAuthenticated == true;
+        }
+
+        return currentUser.HasClaim(PermissionCatalog.ClaimType, permission);
+    }
+
+    private IReadOnlyList<QuickLink> AccesosDisponibles
+    {
+        get
+        {
+            var disponibles = AccesosRapidos
+                .Where(acceso => TienePermiso(acceso.Permission))
+                .ToList();
+
+            return disponibles.Count > 0
+                ? disponibles
+                : AccesosRapidos.Where(acceso => acceso.Permission is null).ToList();
+        }
     }
 
     private List<HelpTopic> TemasFiltrados
@@ -324,54 +472,98 @@
         }
     }
 
+    private List<SearchSuggestion> SugerenciasFiltradas
+    {
+        get
+        {
+            var term = busqueda.Trim();
+            if (term.Length == 0)
+            {
+                return [];
+            }
+
+            return Sugerencias.Where(item =>
+                item.Titulo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                item.Resumen.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                item.Seccion.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                item.Keywords.Any(palabra => palabra.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                .Take(6)
+                .ToList();
+        }
+    }
+
     private static readonly List<HelpTopic> Temas =
     [
         new(
             Title: "Preguntas frecuentes",
-            Description: "Consulta las respuestas a las dudas más comunes sobre pacientes, odontólogos, citas, tratamientos y pagos.",
+            Description: "Respuestas claras sobre pacientes, expediente cronológico, citas, historia clínica, planes, odontograma, pagos y reportes.",
             Href: "/centro-ayuda/preguntas-frecuentes",
             Category: "Consulta",
             Icon: "faq",
             Accent: "accent-blue",
             Action: "Ver preguntas",
-            Keywords: ["paciente", "odontologo", "cita", "tratamiento", "pago", "editar", "desactivar", "registrar"]),
+            Keywords: ["paciente", "expediente", "alerta", "alergia", "odontologo", "cita", "reprogramar", "historia", "consulta", "plan", "enmienda", "adjunto", "pendientes", "odontograma", "fdi", "tratamiento", "pago", "reporte", "pdf", "clinica", "usuario", "rol", "permiso", "auditoria"]),
         new(
             Title: "Guías rápidas",
-            Description: "Aprende paso a paso cómo registrar pacientes, crear citas, gestionar tratamientos y registrar pagos.",
+            Description: "Paso a paso de los 12 procesos clave: flujo clínico completo, expediente, plan estructurado, adjuntos, odontograma, cobros y PDF.",
             Href: "/centro-ayuda/guias",
             Category: "Aprendizaje",
             Icon: "guia",
             Accent: "accent-emerald",
             Action: "Ver guías",
-            Keywords: ["guia", "paso a paso", "tutorial", "registrar", "crear", "paciente", "cita", "tratamiento", "pago"]),
+            Keywords: ["guia", "paso a paso", "tutorial", "flujo", "registrar", "crear", "paciente", "expediente", "cita", "atender", "consulta", "plan", "aprobar", "ejecutar", "pendientes", "odontograma", "tratamiento", "pago", "reporte", "pdf", "clinica", "usuario", "rol", "auditoria"]),
         new(
             Title: "Solución de problemas",
-            Description: "Encuentra soluciones a los inconvenientes más frecuentes: errores al guardar, permisos, citas y acceso.",
+            Description: "Diagnóstico para errores al cerrar consultas, editar citas, subir adjuntos, cancelar tratamientos, permisos o inicio de sesión.",
             Href: "/centro-ayuda/problemas",
             Category: "Diagnóstico",
             Icon: "problema",
             Accent: "accent-amber",
             Action: "Ver soluciones",
-            Keywords: ["error", "problema", "no puedo", "guardar", "permiso", "acceso", "sesion", "login", "cita", "disponible"]),
+            Keywords: ["error", "problema", "no puedo", "guardar", "cerrar", "consulta", "enmienda", "adjunto", "pdf", "tamano", "plan", "borrador", "cancelar", "permiso", "acceso", "denegado", "sesion", "bloqueada", "login", "cita", "disponible", "saldo", "odontograma"]),
         new(
             Title: "Contactar soporte",
-            Description: "Si no encuentras la solución que necesitas, comunícate con el equipo de soporte del sistema.",
+            Description: "Canales de atención y plantilla guiada para reportar incidencias con toda la información necesaria.",
             Href: "/centro-ayuda/soporte",
             Category: "Asistencia",
             Icon: "soporte",
             Accent: "accent-violet",
             Action: "Contactar soporte",
-            Keywords: ["soporte", "contacto", "correo", "telefono", "horario", "ayuda", "administrador"])
+            Keywords: ["soporte", "contacto", "correo", "telefono", "horario", "ayuda", "administrador", "reportar", "incidencia", "ticket"])
+    ];
+
+    private static readonly List<SearchSuggestion> Sugerencias =
+    [
+        new("Expediente cronológico del paciente", "Guía rápida", "/centro-ayuda/guias#expediente", "Consulta citas, consultas, tratamientos, pagos y odontograma en una línea de tiempo.", ["expediente", "cronologia", "timeline", "historial", "paciente"]),
+        new("Bandeja de pendientes clínicos", "Guía rápida", "/centro-ayuda/guias#pendientes", "Consultas abiertas, tratamientos en proceso y citas confirmadas por atender.", ["pendientes", "bandeja", "abierta", "en proceso", "atender"]),
+        new("Plan de tratamiento estructurado", "Guía rápida", "/centro-ayuda/guias#plan-tratamiento", "Crea planes en borrador, agrega piezas/sesiones, aprueba y ejecuta tratamientos.", ["plan", "estructurado", "aprobar", "ejecutar", "sesiones", "borrador"]),
+        new("Adjuntos y enmiendas en consultas", "Preguntas frecuentes", "/centro-ayuda/preguntas-frecuentes#historia", "Sube JPG, PNG, WEBP o PDF (máx. 10 MB) y añade enmiendas a consultas cerradas.", ["adjunto", "archivo", "pdf", "imagen", "enmienda", "addendum", "cerrada"]),
+        new("Alertas clínicas de alergias", "Preguntas frecuentes", "/centro-ayuda/preguntas-frecuentes#alertas", "Banners automáticos con alergias, enfermedades y medicamentos en cada punto de atención.", ["alerta", "alergia", "enfermedad", "medicamento", "no refiere"]),
+        new("No puedo cerrar una consulta clínica", "Solución de problemas", "/centro-ayuda/problemas#clinica", "Requiere diagnóstico y plan de tratamiento, o marcar 'No requiere tratamiento'.", ["cerrar", "consulta", "diagnostico", "no requiere tratamiento"]),
+        new("Odontograma FDI e historial por pieza", "Guía rápida", "/centro-ayuda/guias#odontograma", "Actualiza las 32 piezas, revisa 'Últimos cambios' y genera tratamientos.", ["odontograma", "pieza", "fdi", "diente", "historial"]),
+        new("Reportes y exportación a PDF", "Guía rápida", "/centro-ayuda/guias#reportes", "Genera reportes de citas, pacientes, tratamientos o pagos y descárgalos en PDF.", ["reporte", "pdf", "exportar", "kpi", "estadistica"]),
+        new("Registro de odontólogos desde Usuarios", "Preguntas frecuentes", "/centro-ayuda/preguntas-frecuentes#odontologos", "Los odontólogos se vinculan completando el perfil profesional en Usuarios.", ["odontologo", "licencia", "especialidad", "usuario", "perfil"]),
+        new("Datos de la clínica y configuración", "Guía rápida", "/centro-ayuda/guias#clinica", "Actualiza nombre comercial, RNC, eslogan, teléfono, correo y ubicación.", ["clinica", "configuracion", "rnc", "eslogan", "datos"]),
+        new("No puedo cancelar un tratamiento o ítem", "Solución de problemas", "/centro-ayuda/problemas#finanzas", "No se permite cancelar tratamientos realizados que ya tienen pagos registrados.", ["cancelar", "tratamiento", "pago", "saldo"]),
+        new("Acceso denegado o permisos de rol", "Solución de problemas", "/centro-ayuda/problemas#acceso", "Verifica los permisos asignados al rol desde Administración > Roles y permisos.", ["permiso", "rol", "acceso", "denegado", "administrador"])
     ];
 
     private static readonly List<QuickLink> AccesosRapidos =
     [
-        new(Label: "Pacientes", Hint: "Registro y gestión", Href: "/pacientes", Icon: "paciente"),
-        new(Label: "Citas", Hint: "Agenda de consultas", Href: "/cita", Icon: "cita"),
-        new(Label: "Tratamientos", Hint: "Catálogo y realizados", Href: "/tratamientos", Icon: "tratamiento"),
-        new(Label: "Pagos", Hint: "Cobros y facturación", Href: "/pagos", Icon: "pago"),
-        new(Label: "Historia clínica", Hint: "Expedientes", Href: "/historia-clinica", Icon: "historia"),
-        new(Label: "Odontograma", Hint: "Mapa dental", Href: "/odontograma", Icon: "odontograma")
+        new(Label: "Inicio", Hint: "Resumen del día", Href: "/", Icon: "inicio", Permission: null),
+        new(Label: "Pacientes", Hint: "Fichas y expediente", Href: "/pacientes", Icon: "paciente", Permission: "Pacientes.Ver"),
+        new(Label: "Odontólogos", Hint: "Profesionales", Href: "/odontologo", Icon: "odontologo", Permission: "Odontologos.Ver"),
+        new(Label: "Citas", Hint: "Agenda y atención", Href: "/cita", Icon: "cita", Permission: "Citas.Ver"),
+        new(Label: "Historia clínica", Hint: "Consultas y planes", Href: "/historia-clinica", Icon: "historia", Permission: "HistoriaClinica.Ver"),
+        new(Label: "Pendientes", Hint: "Seguimiento clínico", Href: "/pendientes", Icon: "pendientes", Permission: "HistoriaClinica.Ver"),
+        new(Label: "Odontograma", Hint: "Mapa dental FDI", Href: "/odontograma", Icon: "odontograma", Permission: "Odontograma.Ver"),
+        new(Label: "Tratamientos", Hint: "Catálogo y realizados", Href: "/tratamientos", Icon: "tratamiento", Permission: "Tratamientos.Ver"),
+        new(Label: "Pagos", Hint: "Cobros y cuotas", Href: "/pagos", Icon: "pago", Permission: "Pagos.Ver"),
+        new(Label: "Reportes", Hint: "Análisis y PDF", Href: "/reportes", Icon: "reporte", Permission: "Reportes.Ver"),
+        new(Label: "Datos de la clínica", Hint: "Configuración general", Href: "/clinica", Icon: "clinica", Permission: null),
+        new(Label: "Usuarios", Hint: "Cuentas de acceso", Href: "/usuarios", Icon: "usuario", Permission: "Usuarios.Ver"),
+        new(Label: "Roles y permisos", Hint: "Control de acceso", Href: "/roles", Icon: "rol", Permission: "Roles.Ver"),
+        new(Label: "Auditoría", Hint: "Historial de eventos", Href: "/auditoria", Icon: "auditoria", Permission: "Auditoria.Ver")
     ];
 
     private sealed record HelpTopic(
@@ -384,9 +576,17 @@
         string Action,
         string[] Keywords);
 
+    private sealed record SearchSuggestion(
+        string Titulo,
+        string Seccion,
+        string Href,
+        string Resumen,
+        string[] Keywords);
+
     private sealed record QuickLink(
         string Label,
         string Hint,
         string Href,
-        string Icon);
+        string Icon,
+        string? Permission);
 }

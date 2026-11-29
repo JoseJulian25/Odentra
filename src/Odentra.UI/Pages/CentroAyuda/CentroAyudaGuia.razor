@@ -1,143 +1,354 @@
 ﻿@page "/centro-ayuda/guias"
+@rendermode InteractiveServer
 
-<PageTitle>Guías Rápidas</PageTitle>
+<PageTitle>Guías rápidas · Odentra</PageTitle>
 
-<div class="page-header">
-    <div>
-        <h1>Guías rápidas</h1>
-        <p>Aprende a utilizar las principales funciones de Odentra.</p>
+<div class="guides-page">
+    <header class="subpage-header">
+        <div>
+            <a class="back-link" href="/centro-ayuda">← Volver al Centro de Ayuda</a>
+            <span class="page-eyebrow">Aprendizaje paso a paso</span>
+            <h1>Guías rápidas</h1>
+            <p>Procedimientos actualizados para trabajar con todos los módulos clínicos y administrativos de Odentra.</p>
+        </div>
+        <div class="header-actions">
+            <a class="secondary-action" href="/centro-ayuda/preguntas-frecuentes">Preguntas frecuentes</a>
+        </div>
+    </header>
+
+    <section class="filter-panel" aria-label="Filtrar guías rápidas">
+        <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="text"
+                   value="@busqueda"
+                   @oninput="OnBuscar"
+                   placeholder="Filtra por módulo o acción: expediente, plan, pendientes, odontograma, PDF..."
+                   aria-label="Buscar en guías rápidas" />
+            @if (!string.IsNullOrWhiteSpace(busqueda))
+            {
+                <button type="button" class="clear-btn" @onclick="LimpiarFiltros" aria-label="Limpiar búsqueda">&times;</button>
+            }
+        </div>
+
+        <div class="category-pills" role="group" aria-label="Categorías">
+            @foreach (var categoria in Categorias)
+            {
+                <button type="button"
+                        class="category-pill @(categoriaActiva == categoria ? "is-active" : "")"
+                        @onclick="() => categoriaActiva = categoria">
+                    @categoria
+                </button>
+            }
+        </div>
+    </section>
+
+    <div class="toolbar-meta">
+        <span>Mostrando @GuiasFiltradas.Count de @Guias.Count guías disponibles</span>
+    </div>
+
+    @if (GuiasFiltradas.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No encontramos guías para "@busqueda"</strong>
+            <span>Prueba con otro término o restablece el filtro para ver las 12 guías.</span>
+            <button type="button" class="secondary-action" @onclick="LimpiarFiltros">Ver todas las guías</button>
+        </div>
+    }
+    else
+    {
+        <div class="guides-grid">
+            @foreach (var guia in GuiasFiltradas)
+            {
+                <article class="guide-card" id="@guia.Id">
+                    <div class="guide-header">
+                        <div>
+                            <span class="guide-category">@guia.Categoria</span>
+                            <h2>@guia.Titulo</h2>
+                            <p>@guia.Resumen</p>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(guia.ModuloHref))
+                        {
+                            <a class="module-link" href="@guia.ModuloHref">@guia.ModuloTexto →</a>
+                        }
+                    </div>
+
+                    <ol class="guide-steps">
+                        @for (var i = 0; i < guia.Pasos.Count; i++)
+                        {
+                            <li>
+                                <span class="step-num">@(i + 1)</span>
+                                <span class="step-text">@guia.Pasos[i]</span>
+                            </li>
+                        }
+                    </ol>
+
+                    @if (!string.IsNullOrWhiteSpace(guia.Nota))
+                    {
+                        <div class="guide-note">
+                            <strong>Nota:</strong> @guia.Nota
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    }
+
+    <div class="page-footer-actions">
+        <a href="/centro-ayuda" class="secondary-action">← Volver al Centro de Ayuda</a>
+        <a href="/centro-ayuda/problemas" class="primary-action">Ver solución de problemas</a>
     </div>
 </div>
 
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Registrar un paciente</h2>
-    </div>
-
-    <ol>
-        <li>Entrar al módulo <strong>Pacientes</strong>.</li>
-        <li>Seleccionar <strong>Nuevo paciente</strong>.</li>
-        <li>Completar los datos personales.</li>
-        <li>Completar la información de contacto.</li>
-        <li>Registrar el contacto de emergencia.</li>
-        <li>Revisar los datos.</li>
-        <li>Presionar <strong>Guardar paciente</strong>.</li>
-    </ol>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Registrar un odontólogo</h2>
-    </div>
-
-    <ol>
-        <li>Entrar a <strong>Odontólogos</strong>.</li>
-        <li>Seleccionar <strong>Nuevo odontólogo</strong>.</li>
-        <li>Introducir nombres y apellidos.</li>
-        <li>Introducir el número de licencia.</li>
-        <li>Seleccionar la especialidad.</li>
-        <li>Introducir teléfono y correo.</li>
-        <li>Presionar <strong>Guardar odontólogo</strong>.</li>
-    </ol>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Crear una cita</h2>
-    </div>
-
-    <ol>
-        <li>Entrar al módulo <strong>Citas</strong>.</li>
-        <li>Seleccionar <strong>Nueva cita</strong>.</li>
-        <li>Seleccionar el paciente.</li>
-        <li>Seleccionar el odontólogo.</li>
-        <li>Seleccionar la fecha.</li>
-        <li>Seleccionar la hora.</li>
-        <li>Completar la información requerida.</li>
-        <li>Guardar la cita.</li>
-    </ol>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Crear un plan de tratamiento</h2>
-    </div>
-
-    <ol>
-        <li>Abrir <strong>Historia clínica</strong> y seleccionar al paciente.</li>
-        <li>Abrir una consulta clínica o registrar una nueva.</li>
-        <li>En <strong>Plan estructurado</strong>, crear un plan y agregar sus tratamientos, piezas, sesiones y precios.</li>
-        <li>Guardar el plan como borrador y seleccionar <strong>Aprobar plan</strong> cuando esté listo.</li>
-        <li>En un plan aprobado, seleccionar <strong>Ejecutar</strong> para registrar un tratamiento en proceso.</li>
-        <li>Completar o cancelar el tratamiento según su evolución y los permisos disponibles.</li>
-    </ol>
-
-</section>
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Consultar el expediente clínico</h2>
-    </div>
-
-    <ol>
-        <li>Entrar al módulo <strong>Pacientes</strong> y abrir la ficha correspondiente.</li>
-        <li>Seleccionar la pestaña <strong>Expediente</strong> para revisar la cronología clínica.</li>
-        <li>Usar los enlaces de cada evento para abrir la cita, consulta, tratamiento u odontograma relacionado.</li>
-        <li>La información de pagos solo aparece a los usuarios con permiso para consultar pagos.</li>
-    </ol>
-
-</section>
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Revisar pendientes clínicos</h2>
-    </div>
-
-    <ol>
-        <li>Abrir <strong>Clínica &gt; Pendientes</strong>.</li>
-        <li>Revisar consultas abiertas, tratamientos en proceso y citas confirmadas que requieren atención.</li>
-        <li>Seleccionar el enlace de una fila para continuar con el registro correspondiente.</li>
-    </ol>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Registrar un pago</h2>
-    </div>
-
-    <ol>
-        <li>Entrar al módulo <strong>Pagos</strong>.</li>
-        <li>Seleccionar el paciente.</li>
-        <li>Seleccionar el tratamiento realizado relacionado.</li>
-        <li>Introducir el monto.</li>
-        <li>Seleccionar el método de pago.</li>
-        <li>Confirmar el registro.</li>
-    </ol>
-
-</section>
-
-
-<div class="form-actions">
-    <a class="cancel-action" href="/centro-ayuda">
-        Volver al Centro de Ayuda
-    </a>
-</div>
 @code {
+    private static readonly string[] Categorias = ["Todas", "Flujo clínico", "Gestión", "Finanzas", "Administración"];
 
+    private string busqueda = string.Empty;
+    private string categoriaActiva = "Todas";
+
+    private void OnBuscar(ChangeEventArgs args)
+    {
+        busqueda = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void LimpiarFiltros()
+    {
+        busqueda = string.Empty;
+        categoriaActiva = "Todas";
+    }
+
+    private IReadOnlyList<GuideItem> GuiasFiltradas
+    {
+        get
+        {
+            var term = busqueda.Trim();
+            return Guias.Where(g =>
+                (categoriaActiva == "Todas" || g.Categoria == categoriaActiva) &&
+                (term.Length == 0 ||
+                 g.Titulo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 g.Resumen.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 g.Pasos.Any(p => p.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                 (!string.IsNullOrWhiteSpace(g.Nota) && g.Nota.Contains(term, StringComparison.OrdinalIgnoreCase))))
+                .ToList();
+        }
+    }
+
+    private static readonly IReadOnlyList<GuideItem> Guias =
+    [
+        new(
+            Id: "flujo-clinico",
+            Categoria: "Flujo clínico",
+            Titulo: "Flujo clínico completo (de la cita al expediente)",
+            Resumen: "Recorrido principal de atención desde que llega el paciente hasta el cobro y seguimiento.",
+            ModuloHref: "/cita",
+            ModuloTexto: "Ir a Citas",
+            Pasos:
+            [
+                "Agenda y confirma la cita del paciente en Citas.",
+                "En el detalle de la cita (/cita/{id}), revisa el banner de Alertas clínicas (alergias, enfermedades y medicamentos) y pulsa 'Marcar como atendida'.",
+                "El sistema crea automáticamente la consulta clínica vinculada y te lleva a Historia clínica con la consulta resaltada.",
+                "Completa el motivo, diagnóstico y define un Plan estructurado (o marca 'No requiere tratamiento') antes de cerrar la consulta.",
+                "Aprueba el plan y pulsa 'Ejecutar' en los ítems para generar tratamientos realizados en proceso.",
+                "Registra los pagos en Pagos y revisa el historial completo en Pacientes > Expediente o en Clínica > Pendientes."
+            ],
+            Nota: "Si cierras una consulta y necesitas añadir información luego, usa 'Agregar enmienda' en lugar de modificar el registro original."),
+
+        new(
+            Id: "expediente",
+            Categoria: "Gestión",
+            Titulo: "Registrar un paciente y consultar su expediente",
+            Resumen: "Alta de pacientes, captura inicial de alergias y navegación por las 7 pestañas de su ficha.",
+            ModuloHref: "/pacientes",
+            ModuloTexto: "Ir a Pacientes",
+            Pasos:
+            [
+                "Entra al módulo Pacientes y presiona '+ Registrar paciente'.",
+                "Completa la Información personal, Información de contacto y Contacto de emergencia.",
+                "Si tienes permiso clínico, registra alergias con los botones rápidos o marca 'No refiere alergias'.",
+                "Presiona 'Guardar paciente' para abrir la ficha del paciente (/pacientes/{id}).",
+                "Selecciona la pestaña 'Expediente' para ver la cronología unificada de citas, consultas, tratamientos, pagos y cambios del odontograma.",
+                "Usa el enlace 'Abrir detalle →' en cualquier tarjeta del expediente para ir directo al registro."
+            ],
+            Nota: "Las tarjetas y montos de pagos en Expediente y Tratamientos solo se muestran a usuarios con permiso Pagos.Ver."),
+
+        new(
+            Id: "citas",
+            Categoria: "Gestión",
+            Titulo: "Agendar, confirmar y reprogramar una cita",
+            Resumen: "Gestión completa de la agenda odontológica y control de estados.",
+            ModuloHref: "/cita",
+            ModuloTexto: "Ir a Citas",
+            Pasos:
+            [
+                "Entra a Citas y selecciona '+ Agendar cita'.",
+                "Elige un paciente activo, un odontólogo activo, fecha, horario disponible y motivo.",
+                "Presiona 'Guardar cita'. El sistema verifica que el odontólogo no tenga conflictos de horario.",
+                "Desde el detalle de la cita (/cita/{id}), usa 'Confirmar cita' cuando el paciente confirme su asistencia.",
+                "Si la cita finaliza (Atendida, Cancelada o No asistió), puedes usar 'Reprogramar' para abrir una cita nueva precargada con los datos anteriores."
+            ],
+            Nota: "Las citas confirmadas o en estado final no se editan directamente para proteger la trazabilidad de la agenda."),
+
+        new(
+            Id: "historia",
+            Categoria: "Flujo clínico",
+            Titulo: "Completar historia clínica, adjuntos y enmiendas",
+            Resumen: "Edición de antecedentes por sección, cierre de consultas, subida de archivos y addendas.",
+            ModuloHref: "/historia-clinica",
+            ModuloTexto: "Ir a Historia clínica",
+            Pasos:
+            [
+                "Abre Historia clínica y busca al paciente por nombre o apellido.",
+                "En 'Historia general', pulsa el botón de lápiz en Antecedentes médicos o Antecedentes odontológicos, edita los campos y presiona 'Guardar cambios'.",
+                "En la pestaña 'Consultas', abre '+ Nueva consulta' o pulsa 'Completar consulta' en una consulta abierta.",
+                "Sube radiografías, fotos o PDFs en la sección 'Adjuntos' (formatos JPG, PNG, WEBP o PDF, máximo 10 MB).",
+                "Cuando el diagnóstico y el plan estén completos (o marcado 'No requiere tratamiento'), presiona 'Cerrar consulta'.",
+                "Si necesitas corregir o aclarar una consulta ya cerrada, utiliza 'Agregar enmienda'."
+            ],
+            Nota: "Solo se puede editar una sección de Historia general a la vez; 'Cancelar' descarta los cambios sin guardar."),
+
+        new(
+            Id: "plan-tratamiento",
+            Categoria: "Flujo clínico",
+            Titulo: "Crear y ejecutar un plan de tratamiento estructurado",
+            Resumen: "Presupuesta tratamientos por piezas y sesiones dentro de una consulta clínica.",
+            ModuloHref: "/historia-clinica",
+            ModuloTexto: "Ir a Historia clínica",
+            Pasos:
+            [
+                "Abre la consulta del paciente en Historia clínica > pestaña Consultas.",
+                "En el panel 'Plan estructurado', presiona '+ Crear plan'. El plan nace en estado Borrador.",
+                "Pulsa '+ Agregar tratamiento', elige el servicio del catálogo, pieza dental opcional, precio por sesión y cantidad de sesiones.",
+                "Cuando el presupuesto esté listo, presiona 'Aprobar plan'. A partir de aquí los ítems quedan listos para ejecutarse.",
+                "Presiona 'Ejecutar' sobre un ítem pendiente para crear automáticamente el tratamiento realizado en proceso.",
+                "Usa 'Completar' o 'Cancelar' según evolucione el procedimiento."
+            ],
+            Nota: "También puedes consultar todos los planes del paciente desde su ficha en Pacientes > pestaña Tratamientos."),
+
+        new(
+            Id: "pendientes",
+            Categoria: "Flujo clínico",
+            Titulo: "Atender la bandeja de pendientes clínicos",
+            Resumen: "Seguimiento diario de consultas abiertas, tratamientos en curso y citas confirmadas.",
+            ModuloHref: "/pendientes",
+            ModuloTexto: "Ir a Pendientes",
+            Pasos:
+            [
+                "Abre Clínica > Pendientes en el menú lateral (o haz clic en la tarjeta 'Pendientes clínicos' del Inicio).",
+                "Revisa las tres columnas: Consultas abiertas, Tratamientos en proceso y Citas por atender.",
+                "Haz clic en 'Completar consulta →', 'Ver tratamiento →' o 'Abrir cita →' según corresponda.",
+                "Una vez cerrada la consulta, completado el tratamiento o atendida la cita, el elemento desaparece automáticamente de la bandeja."
+            ],
+            Nota: "Las citas mostradas en Pendientes corresponden únicamente a citas Confirmadas del día actual o de fechas anteriores."),
+
+        new(
+            Id: "odontograma",
+            Categoria: "Flujo clínico",
+            Titulo: "Actualizar el odontograma e historial por pieza",
+            Resumen: "Registro del estado dental FDI, seguimiento de cambios y creación directa de tratamientos.",
+            ModuloHref: "/odontograma",
+            ModuloTexto: "Ir a Odontograma",
+            Pasos:
+            [
+                "Abre Clínica > Odontograma y busca un paciente activo (o ábrelo desde la consulta con 'Abrir odontograma de esta consulta').",
+                "Haz clic sobre cualquiera de las 32 piezas dentales en la arcada superior o inferior.",
+                "En el panel lateral derecho, selecciona el nuevo estado (Sano, Caries, Restauración, Ausente, Fracturado o Tratamiento realizado) y añade observaciones.",
+                "Presiona 'Guardar cambios'. El cambio queda guardado en la sección 'Últimos cambios' de esa pieza.",
+                "Si corresponde realizar un procedimiento sobre esa pieza, pulsa 'Registrar tratamiento para esta pieza'."
+            ],
+            Nota: "Si abriste el odontograma desde una consulta clínica, cada cambio de pieza queda documentado dentro de esa misma consulta."),
+
+        new(
+            Id: "tratamientos",
+            Categoria: "Flujo clínico",
+            Titulo: "Administrar catálogo y tratamientos realizados",
+            Resumen: "Mantenimiento de servicios base y seguimiento clínico de tratamientos aplicados.",
+            ModuloHref: "/tratamientos",
+            ModuloTexto: "Ir a Tratamientos",
+            Pasos:
+            [
+                "En la pestaña 'Catálogo', usa '+ Nuevo tratamiento' o el icono de editar para mantener los procedimientos y precios base de la clínica.",
+                "En la pestaña 'Realizados', presiona '+ Registrar tratamiento' para asignar un tratamiento a un paciente activo.",
+                "Si vienes desde una consulta o una pieza del odontograma, el modal se abrirá precargado con paciente, odontólogo, consulta y pieza.",
+                "Usa la opción 'Ver' en cualquier fila para abrir el detalle, completar, reabrir o cancelar el tratamiento."
+            ],
+            Nota: "Los cambios de estado realizados aquí actualizan automáticamente el ítem correspondiente en el Plan estructurado."),
+
+        new(
+            Id: "pagos",
+            Categoria: "Finanzas",
+            Titulo: "Registrar pagos y consultar cuotas",
+            Resumen: "Control de cobros totales o abonos parciales por tratamiento realizado.",
+            ModuloHref: "/pagos",
+            ModuloTexto: "Ir a Pagos",
+            Pasos:
+            [
+                "Entra al módulo Finanzas > Pagos (/pagos).",
+                "Busca el paciente o tratamiento en la tabla (puedes filtrar por Pendiente, Pago parcial o Pagado).",
+                "Presiona '+ Pago' en la fila del tratamiento (o abre 'Ver' para ir al detalle de cuotas y pulsar '+ Registrar pago').",
+                "Ingresa el monto (hasta el saldo pendiente), selecciona el método de pago (Efectivo, Tarjeta o Transferencia) y añade observaciones opcionales.",
+                "Confirma el registro para actualizar los totales y el historial de pagos recientes."
+            ],
+            Nota: "También puedes revisar los pagos de un paciente concreto desde su ficha en Pacientes > pestaña Pagos."),
+
+        new(
+            Id: "reportes",
+            Categoria: "Administración",
+            Titulo: "Generar reportes y exportar a PDF",
+            Resumen: "Análisis de citas, pacientes, tratamientos y pagos con descarga oficial en PDF.",
+            ModuloHref: "/reportes",
+            ModuloTexto: "Ir a Reportes",
+            Pasos:
+            [
+                "Accede a Transversal > Reportes (/reportes).",
+                "Selecciona una de las 4 tarjetas de reporte: Citas, Pacientes, Tratamientos o Pagos.",
+                "Elige un rango rápido de fechas (Hoy, Últimos 7 días, Este mes, etc.) o define Fecha desde / Fecha hasta y filtros adicionales.",
+                "Presiona 'Generar reporte' para visualizar las tarjetas KPI, distribución y tabla de detalle.",
+                "Haz clic en 'Exportar PDF' en la esquina superior derecha para descargar el documento."
+            ],
+            Nota: "El PDF se genera en el servidor exactamente con los mismos filtros aplicados en pantalla."),
+
+        new(
+            Id: "administracion",
+            Categoria: "Administración",
+            Titulo: "Registrar usuarios, odontólogos, roles y auditoría",
+            Resumen: "Gestión de cuentas de acceso, perfiles profesionales, permisos y bitácora.",
+            ModuloHref: "/usuarios",
+            ModuloTexto: "Ir a Usuarios",
+            Pasos:
+            [
+                "En Administración > Usuarios, pulsa '+ Registrar usuario' e ingresa nombre, correo y contraseña (mínimo 8 caracteres, una mayúscula y un número).",
+                "Marca el rol o roles del usuario. Si marcas 'Odontólogo', completa la sección 'Perfil profesional' (licencia, especialidad y contacto) para vincularlo.",
+                "Para ajustar permisos de un rol, entra a Administración > Roles y permisos (/roles), elige el rol y marca las casillas en la matriz.",
+                "Para revisar trazabilidad de sesiones, cambios clínicos o financieros, consulta Transversal > Auditoría (/auditoria)."
+            ],
+            Nota: "Los profesionales ya creados pueden actualizar sus datos o estado desde Gestión > Odontólogos."),
+
+        new(
+            Id: "clinica",
+            Categoria: "Administración",
+            Titulo: "Configurar los datos de la clínica",
+            Resumen: "Actualización de la información institucional y canales de contacto de la clínica.",
+            ModuloHref: "/clinica",
+            ModuloTexto: "Ir a Datos de la clínica",
+            Pasos:
+            [
+                "Abre Configuración > Datos de la clínica en la barra lateral (/clinica).",
+                "Presiona el botón 'Editar' en la parte superior derecha para habilitar los campos.",
+                "Actualiza el nombre comercial o razón social, RNC, eslogan, teléfono, correo y ubicación.",
+                "Guarda los cambios para mantener actualizada la ficha institucional del sistema."
+            ],
+            Nota: "Mientras no presiones 'Editar', los campos permanecen protegidos en modo lectura.")
+    ];
+
+    private sealed record GuideItem(
+        string Id,
+        string Categoria,
+        string Titulo,
+        string Resumen,
+        string? ModuloHref,
+        string? ModuloTexto,
+        IReadOnlyList<string> Pasos,
+        string? Nota);
 }

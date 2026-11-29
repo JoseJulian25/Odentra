@@ -1,240 +1,372 @@
 ﻿@page "/centro-ayuda/preguntas-frecuentes"
+@rendermode InteractiveServer
 
-<PageTitle>Preguntas Frecuentes</PageTitle>
+<PageTitle>Preguntas frecuentes · Odentra</PageTitle>
 
-<div class="help-page">
-
-    <div class="page-header">
+<div class="faq-page">
+    <header class="subpage-header">
         <div>
+            <a class="back-link" href="/centro-ayuda">← Volver al Centro de Ayuda</a>
+            <span class="page-eyebrow">Consulta rápida</span>
             <h1>Preguntas frecuentes</h1>
-            <p>
-                Respuestas a las preguntas más comunes sobre
-                el funcionamiento del Sistemaa Dental.
-            </p>
+            <p>Respuestas claras sobre el funcionamiento actual de cada módulo de Odentra.</p>
         </div>
+        <div class="header-actions">
+            <a class="secondary-action" href="/centro-ayuda/guias">Ver guías rápidas</a>
+        </div>
+    </header>
+
+    <section class="filter-panel" aria-label="Filtrar preguntas frecuentes">
+        <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="text"
+                   value="@busqueda"
+                   @oninput="OnBuscar"
+                   placeholder="Busca una pregunta: expediente, pendientes, plan, adjuntos, PDF..."
+                   aria-label="Buscar preguntas frecuentes" />
+            @if (!string.IsNullOrWhiteSpace(busqueda))
+            {
+                <button type="button" class="clear-btn" @onclick="LimpiarFiltros" aria-label="Limpiar búsqueda">&times;</button>
+            }
+        </div>
+
+        <div class="category-pills" role="group" aria-label="Categorías">
+            @foreach (var categoria in Categorias)
+            {
+                <button type="button"
+                        class="category-pill @(categoriaActiva == categoria ? "is-active" : "")"
+                        @onclick="() => SeleccionarCategoria(categoria)">
+                    @categoria
+                </button>
+            }
+        </div>
+    </section>
+
+    <div class="toolbar-meta">
+        <span>@TotalPreguntasVisibles @(TotalPreguntasVisibles == 1 ? "pregunta" : "preguntas") en @SeccionesFiltradas.Count @(SeccionesFiltradas.Count == 1 ? "módulo" : "módulos")</span>
+        @if (TotalPreguntasVisibles > 0)
+        {
+            <button type="button" class="text-action" @onclick="ToggleTodas">
+                @(TodasAbiertas ? "Contraer todas" : "Expandir todas")
+            </button>
+        }
     </div>
 
-
-    <!-- PACIENTES -->
-    <section class="help-section">
-
-        <div class="help-section-header">
-
-            <div>
-                <h2>Pacientes👤</h2>
-                <p>Administración y registro de pacientes.</p>
-            </div>
+    @if (SeccionesFiltradas.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No encontramos preguntas para "@busqueda"</strong>
+            <span>Prueba con otro término o restablece los filtros.</span>
+            <button type="button" class="secondary-action" @onclick="LimpiarFiltros">Mostrar todas</button>
         </div>
+    }
+    else
+    {
+        <div class="faq-sections">
+            @foreach (var seccion in SeccionesFiltradas)
+            {
+                <section class="faq-section" id="@seccion.Id">
+                    <div class="faq-section-header">
+                        <div>
+                            <span class="section-category">@seccion.Categoria</span>
+                            <h2>@seccion.Titulo</h2>
+                            <p>@seccion.Descripcion</p>
+                        </div>
+                        <span class="section-count">@seccion.Preguntas.Count</span>
+                    </div>
 
-
-        <div class="faq-list">
-
-            <div class="faq-item">
-                <h3>¿Cómo registro un nuevo paciente?</h3>
-
-                <p>
-                    Dirígete al módulo <strong>Pacientes</strong>,
-                    selecciona <strong>Nuevo paciente</strong>,
-                    completa los datos requeridos y presiona
-                    <strong>Guardar paciente</strong>.
-                </p>
-            </div>
-
-
-            <div class="faq-item">
-                <h3>¿Cómo edito los datos de un paciente?</h3>
-
-                <p>
-                    Entra al módulo <strong>Pacientes</strong>,
-                    busca al paciente y selecciona la opción
-                    <strong>Editar</strong>.
-                </p>
-            </div>
-
-
-            <div class="faq-item">
-                <h3>¿Puedo desactivar un paciente?</h3>
-
-                <p>
-                    Sí. Al editar el paciente puedes cambiar su
-                    estado a <strong>Inactivo</strong>. La información
-                    se conserva en el sistema.
-                </p>
-            </div>
-
+                    <div class="faq-list">
+                        @foreach (var pregunta in seccion.Preguntas)
+                        {
+                            var estaAbierta = preguntasAbiertas.Contains(pregunta.Clave);
+                            <article class="faq-item @(estaAbierta ? "is-open" : "")">
+                                <button type="button"
+                                        class="faq-trigger"
+                                        aria-expanded="@(estaAbierta ? "true" : "false")"
+                                        @onclick="() => TogglePregunta(pregunta.Clave)">
+                                    <span>@pregunta.Titulo</span>
+                                    <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="m6 9 6 6 6-6" />
+                                    </svg>
+                                </button>
+                                @if (estaAbierta)
+                                {
+                                    <div class="faq-answer">
+                                        <p>@pregunta.Respuesta</p>
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
         </div>
-
-    </section>
-
-
-    <!-- ODONTÓLOGOS -->
-    <section class="help-section">
-
-        <div class="help-section-header">
-
-            <div>
-                <h2>Odontólogos🦷</h2>
-                <p>Administración de los profesionales.</p>
-            </div>
-
-        </div>
-
-
-        <div class="faq-list">
-
-            <div class="faq-item">
-
-                <h3>¿Cómo registro un odontólogo?</h3>
-
-                <p>
-                    Ve a <strong>Odontólogos → Nuevo odontólogo</strong>,
-                    completa sus datos, selecciona su especialidad
-                    y presiona <strong>Guardar odontólogo</strong>.
-                </p>
-
-            </div>
-
-
-            <div class="faq-item">
-
-                <h3>¿Puedo desactivar un odontólogo?</h3>
-
-                <p>
-                    Sí. Al editar el odontólogo puedes cambiar su
-                    estado a <strong>Inactivo</strong>.
-                </p>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- CITAS -->
-    <section class="help-section">
-
-        <div class="help-section-header">
-
-            <div>
-                <h2>Citas📅</h2>
-                <p>Gestión de las citas odontológicas.</p>
-            </div>
-
-        </div>
-
-
-        <div class="faq-list">
-
-            <div class="faq-item">
-
-                <h3>¿Cómo creo una cita?</h3>
-
-                <p>
-                    Ve a <strong>Citas → Nueva cita</strong>,
-                    selecciona el paciente, odontólogo, fecha
-                    y hora, completa la información requerida
-                    y guarda la cita.
-                </p>
-
-            </div>
-
-
-            <div class="faq-item">
-
-                <h3>¿Puedo modificar una cita?</h3>
-
-                <p>
-                    Sí. Busca la cita que deseas modificar y
-                    selecciona la opción <strong>Editar</strong>.
-                </p>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- TRATAMIENTOS -->
-    <section class="help-section">
-
-        <div class="help-section-header">
-
-            <div>
-                <h2>Tratamientos💊</h2>
-                <p>Información relacionada con los tratamientos.</p>
-            </div>
-
-        </div>
-
-
-        <div class="faq-list">
-
-            <div class="faq-item">
-
-                <h3>¿Cómo registro un tratamiento?</h3>
-
-                <p>
-                    Accede al módulo <strong>Tratamientos</strong>,
-                    selecciona la opción para crear un nuevo tratamiento,
-                    completa la información y guarda el registro.
-                </p>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- PAGOS -->
-    <section class="help-section">
-
-        <div class="help-section-header">
-
-            <div>
-                <h2>Pagos💰</h2>
-                <p>Registro y consulta de pagos.</p>
-            </div>
-
-        </div>
-
-
-        <div class="faq-list">
-
-            <div class="faq-item">
-
-                <h3>¿Cómo registro un pago?</h3>
-
-                <p>
-                    Entra al módulo <strong>Pagos</strong>,
-                    selecciona el paciente o la cita correspondiente,
-                    introduce el monto, selecciona el método de pago
-                    y registra la operación.
-                </p>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- BOTÓN VOLVER -->
-    <div class="help-back">
-
-        <a href="/centro-ayuda"
-           class="cancel-action">
-
-            ← Volver al Centro de Ayuda
-
-        </a>
-
+    }
+
+    <div class="page-footer-actions">
+        <a href="/centro-ayuda" class="secondary-action">← Volver al Centro de Ayuda</a>
+        <a href="/centro-ayuda/problemas" class="primary-action">¿Tienes algún error? Ver diagnóstico</a>
     </div>
-
 </div>
 
 @code {
+    private static readonly string[] Categorias = ["Todas", "Clínica", "Gestión", "Finanzas", "Administración"];
 
+    private string busqueda = string.Empty;
+    private string categoriaActiva = "Todas";
+    private readonly HashSet<string> preguntasAbiertas = new(StringComparer.Ordinal);
+
+    protected override void OnInitialized()
+    {
+        // Abre la primera pregunta de cada sección por defecto para facilitar la lectura inicial.
+        foreach (var seccion in Secciones)
+        {
+            if (seccion.Preguntas.Count > 0)
+            {
+                preguntasAbiertas.Add(seccion.Preguntas[0].Clave);
+            }
+        }
+    }
+
+    private void OnBuscar(ChangeEventArgs args)
+    {
+        busqueda = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void SeleccionarCategoria(string categoria)
+    {
+        categoriaActiva = categoria;
+    }
+
+    private void LimpiarFiltros()
+    {
+        busqueda = string.Empty;
+        categoriaActiva = "Todas";
+    }
+
+    private void TogglePregunta(string clave)
+    {
+        if (!preguntasAbiertas.Remove(clave))
+        {
+            preguntasAbiertas.Add(clave);
+        }
+    }
+
+    private bool TodasAbiertas =>
+        TotalPreguntasVisibles > 0 &&
+        SeccionesFiltradas.SelectMany(s => s.Preguntas).All(p => preguntasAbiertas.Contains(p.Clave));
+
+    private void ToggleTodas()
+    {
+        var visibles = SeccionesFiltradas.SelectMany(s => s.Preguntas).Select(p => p.Clave).ToList();
+        if (TodasAbiertas)
+        {
+            foreach (var clave in visibles)
+            {
+                preguntasAbiertas.Remove(clave);
+            }
+        }
+        else
+        {
+            foreach (var clave in visibles)
+            {
+                preguntasAbiertas.Add(clave);
+            }
+        }
+    }
+
+    private int TotalPreguntasVisibles => SeccionesFiltradas.Sum(s => s.Preguntas.Count);
+
+    private IReadOnlyList<FaqSection> SeccionesFiltradas
+    {
+        get
+        {
+            var term = busqueda.Trim();
+            var resultado = new List<FaqSection>();
+
+            foreach (var seccion in Secciones)
+            {
+                if (categoriaActiva != "Todas" && seccion.Categoria != categoriaActiva)
+                {
+                    continue;
+                }
+
+                var preguntas = term.Length == 0
+                    ? seccion.Preguntas
+                    : seccion.Preguntas.Where(p =>
+                        p.Titulo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        p.Respuesta.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        seccion.Titulo.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                if (preguntas.Count > 0)
+                {
+                    resultado.Add(seccion with { Preguntas = preguntas });
+                }
+            }
+
+            return resultado;
+        }
+    }
+
+    private static readonly IReadOnlyList<FaqSection> Secciones =
+    [
+        new(
+            Id: "pacientes",
+            Categoria: "Gestión",
+            Titulo: "Pacientes y Expediente cronológico",
+            Descripcion: "Registro administrativo, ficha unificada con 7 pestañas y línea de tiempo clínica.",
+            Preguntas:
+            [
+                new("pac-1", "¿Cómo registro un nuevo paciente?",
+                    "Ve a Pacientes y pulsa '+ Registrar paciente'. Completa la información personal, contacto y contacto de emergencia. Si tienes permiso clínico (HistoriaClinica.Crear), también puedes registrar sus alergias rápidas o marcar 'No refiere alergias' y pulsar 'Guardar paciente'."),
+                new("pac-2", "¿Qué es la sección Expediente dentro de la ficha del paciente?",
+                    "Al abrir cualquier paciente (/pacientes/{id}), la pestaña 'Expediente' reúne en una sola línea de tiempo cronológica (del evento más reciente al más antiguo) sus citas, consultas clínicas, tratamientos realizados, pagos y cambios del odontograma, con enlaces directos para abrir cada detalle."),
+                new("pac-3", "¿Por qué en Expediente o Tratamientos algunos usuarios no ven los pagos?",
+                    "Los montos financieros y eventos de pago están protegidos por el permiso 'Pagos.Ver'. Los usuarios sin ese permiso (por ejemplo, perfiles puramente clínicos) consultan el expediente sin información financiera."),
+                new("pac-4", "¿Puedo eliminar o desactivar un paciente?",
+                    "Odentra conserva el historial clínico y financiero, por lo que no elimina pacientes físicamente. Desde la ficha del paciente puedes pulsar 'Desactivar' (o editar su estado a Inactivo) y reactivarlo cuando lo necesites.")
+            ]),
+        new(
+            Id: "alertas",
+            Categoria: "Clínica",
+            Titulo: "Alertas clínicas",
+            Descripcion: "Visibilidad automática de alergias, enfermedades sistémicas y medicamentos.",
+            Preguntas:
+            [
+                new("al-1", "¿Dónde aparecen las alertas clínicas del paciente?",
+                    "Cuando un paciente tiene alergias, enfermedades sistémicas o medicamentos registrados en su historia general, el sistema muestra automáticamente un banner de alerta en el detalle de la cita, el modal de tratamiento realizado, el odontograma, la historia clínica y la pestaña Información de su ficha."),
+                new("al-2", "¿Qué diferencia hay entre 'Sin registrar' y 'No refiere alergias'?",
+                    "'Sin registrar' indica que aún no se ha capturado el dato. 'No refiere alergias' deja constancia explícita de que el paciente confirmó no tener alergias conocidas, evitando falsas dudas durante la atención.")
+            ]),
+        new(
+            Id: "citas",
+            Categoria: "Gestión",
+            Titulo: "Citas y agenda",
+            Descripcion: "Programación, estados de atención, puente a consulta y reprogramación.",
+            Preguntas:
+            [
+                new("cit-1", "¿Cómo agendo una nueva cita?",
+                    "Entra a Citas y pulsa '+ Agendar cita'. Selecciona paciente activo, odontólogo activo, fecha, horario disponible y motivo de consulta. El sistema valida automáticamente que el odontólogo no tenga otra cita activa en el mismo horario."),
+                new("cit-2", "¿Qué sucede al marcar una cita como 'Atendida'?",
+                    "Al pulsar 'Marcar como atendida' en una cita confirmada, Odentra crea automáticamente una consulta clínica en estado Abierta vinculada a esa cita (heredando paciente, odontólogo, fecha y motivo) y te lleva directamente a esa consulta para completarla."),
+                new("cit-3", "¿Por qué no puedo editar una cita confirmada o cerrada?",
+                    "Una cita en estado Confirmada bloquea su edición para resguardar la agenda; solo el odontólogo autorizado puede marcarla como Atendida. Si la cita está en estado final (Atendida, Cancelada o No asistió), puedes usar el botón 'Reprogramar' para crear una cita nueva precargada.")
+            ]),
+        new(
+            Id: "historia",
+            Categoria: "Clínica",
+            Titulo: "Historia clínica, Adjuntos y Enmiendas",
+            Descripcion: "Antecedentes en modo detalle/edición, consultas, archivos clínicos y correcciones auditadas.",
+            Preguntas:
+            [
+                new("his-1", "¿Cómo edito los antecedentes médicos u odontológicos?",
+                    "En Historia clínica > pestaña Historia general, los datos se muestran en modo lectura. Si tienes el permiso 'HistoriaClinica.Editar', pulsa el botón de lápiz en el encabezado de 'Antecedentes médicos' o 'Antecedentes odontológicos', realiza los cambios y confirma con 'Guardar cambios'. Solo se edita una sección a la vez."),
+                new("his-2", "¿Qué requisitos exige el sistema para cerrar una consulta?",
+                    "Toda consulta nace en estado Abierta. Para cerrarla con 'Cerrar consulta', debe tener un Diagnóstico registrado y un Plan de tratamiento escrito (o bien la casilla 'No requiere tratamiento' marcada). Si la consulta fue creada por error mientras sigue abierta, puede anularse con 'Cancelar consulta'."),
+                new("his-3", "¿Cómo corrijo o amplío una consulta que ya está Cerrada?",
+                    "Las consultas cerradas pasan a ser de solo lectura para preservar la trazabilidad clínica. Sin embargo, con el permiso 'HistoriaClinica.Editar' puedes usar 'Agregar enmienda' para añadir una nota posterior con fecha y usuario sin alterar el registro original."),
+                new("his-4", "¿Qué archivos se pueden subir como adjuntos de una consulta?",
+                    "Dentro de cada consulta (que no esté cancelada) puedes subir imágenes (.jpg, .jpeg, .png, .webp) y documentos .pdf de hasta 10 MB. Los archivos se almacenan fuera de las carpetas públicas y solo pueden descargarse con sesión iniciada y permiso 'HistoriaClinica.Ver'.")
+            ]),
+        new(
+            Id: "plan",
+            Categoria: "Clínica",
+            Titulo: "Plan de tratamiento estructurado",
+            Descripcion: "Presupuesto por ítems, aprobación, ejecución y sincronización clínica.",
+            Preguntas:
+            [
+                new("pln-1", "¿Cómo funciona el Plan estructurado dentro de una consulta?",
+                    "En el cuerpo de cada consulta encontrarás el panel 'Plan estructurado'. Con '+ Crear plan' inicias un plan en estado Borrador, donde agregas ítems con tratamiento del catálogo, pieza dental opcional, precio por sesión y cantidad de sesiones. Luego pulsas 'Aprobar plan'."),
+                new("pln-2", "¿Qué ocurre cuando pulso 'Ejecutar' en un ítem del plan?",
+                    "Al aprobar el plan y pulsar 'Ejecutar' en un ítem pendiente, Odentra crea automáticamente un tratamiento realizado en estado 'En proceso' vinculado al paciente, pieza dental, odontólogo y consulta, y sincroniza el estado del plan a 'En ejecución'. También puedes consultar todos los planes desde la ficha del paciente en la pestaña Tratamientos.")
+            ]),
+        new(
+            Id: "pendientes",
+            Categoria: "Clínica",
+            Titulo: "Pendientes clínicos",
+            Descripcion: "Bandeja centralizada de trabajo clínico y seguimiento.",
+            Preguntas:
+            [
+                new("pen-1", "¿Qué muestra el módulo de Pendientes clínicos (/pendientes)?",
+                    "Agrupa en tres paneles el trabajo activo que requiere atención: (1) Consultas abiertas pendientes de completar o cerrar, (2) Tratamientos en proceso con su resumen financiero (visible con Pagos.Ver) y (3) Citas confirmadas de hoy o fechas anteriores por atender. Además, el Dashboard muestra el conteo directo de consultas abiertas.")
+            ]),
+        new(
+            Id: "odontograma",
+            Categoria: "Clínica",
+            Titulo: "Odontograma FDI",
+            Descripcion: "Mapa de 32 piezas dentales, historial de cambios y creación de tratamientos.",
+            Preguntas:
+            [
+                new("odo-1", "¿Cómo funciona el Odontograma y su historial de cambios?",
+                    "Utiliza numeración FDI para las 32 piezas (arcada superior e inferior) con 6 estados: Sano, Caries, Restauración, Ausente, Fracturado y Tratamiento realizado. Al guardar cambios en una pieza, se registra automáticamente una entrada en 'Últimos cambios' y, si abriste el odontograma desde una consulta, el cambio queda asociado a esa consulta."),
+                new("odo-2", "¿Puedo registrar un tratamiento directamente desde una pieza dental?",
+                    "Sí. Al seleccionar una pieza en el panel derecho del odontograma, los usuarios con permiso 'Tratamientos.Crear' verán el botón 'Registrar tratamiento para esta pieza', que abre el formulario de Tratamientos precargado con el paciente y la pieza seleccionada.")
+            ]),
+        new(
+            Id: "tratamientos",
+            Categoria: "Clínica",
+            Titulo: "Tratamientos",
+            Descripcion: "Catálogo de procedimientos y registro de tratamientos realizados.",
+            Preguntas:
+            [
+                new("tra-1", "¿Cuál es la diferencia entre Catálogo y Realizados?",
+                    "La pestaña 'Catálogo' administra los servicios que ofrece la clínica y su precio base. La pestaña 'Realizados' registra los procedimientos aplicados a pacientes concretos (con pieza dental, consulta, precio, estado clínico En proceso/Completado/Cancelado y estado de pago)."),
+                new("tra-2", "¿Se sincronizan los cambios entre Tratamientos y el Plan estructurado?",
+                    "Sí. Si completas, reabres o cancelas un tratamiento realizado desde '/tratamientos' o desde la ficha del paciente, el ítem asociado en el Plan de tratamiento actualiza su estado automáticamente.")
+            ]),
+        new(
+            Id: "pagos",
+            Categoria: "Finanzas",
+            Titulo: "Pagos y facturación",
+            Descripcion: "Cobros totales o parciales, métodos de pago y saldo pendiente.",
+            Preguntas:
+            [
+                new("pag-1", "¿Cómo registro un pago o abono parcial?",
+                    "Entra a Pagos (/pagos), busca el paciente o tratamiento en la tabla y pulsa '+ Pago' (o abre 'Ver' para ir al detalle '/pagos/{id}' y pulsar '+ Registrar pago'). El sistema permite múltiples pagos parciales en Efectivo, Tarjeta o Transferencia y calcula el saldo pendiente automáticamente."),
+                new("pag-2", "¿Puedo registrar un pago mayor al saldo pendiente?",
+                    "No. El servicio valida que el monto ingresado sea positivo y no exceda el saldo restante del tratamiento.")
+            ]),
+        new(
+            Id: "odontologos",
+            Categoria: "Gestión",
+            Titulo: "Odontólogos",
+            Descripcion: "Registro vinculado a usuario y gestión de datos profesionales.",
+            Preguntas:
+            [
+                new("odg-1", "¿Cómo se registra un nuevo odontólogo en el sistema?",
+                    "Para que un odontólogo pueda iniciar sesión y quedar vinculado a sus consultas y odontogramas, se crea desde Administración > Usuarios ('+ Registrar usuario'): al marcar el rol 'Odontólogo', aparece el apartado 'Perfil profesional' donde completas licencia, especialidad y datos de contacto."),
+                new("odg-2", "¿Dónde edito o desactivo un odontólogo existente?",
+                    "En el módulo Odontólogos (/odontologo) puedes buscar profesionales, ver su detalle y editar su especialidad, licencia, datos de contacto o estado Activo/Inactivo.")
+            ]),
+        new(
+            Id: "reportes",
+            Categoria: "Administración",
+            Titulo: "Reportes y exportación PDF",
+            Descripcion: "Consultas analíticas por período y descarga de documentos PDF.",
+            Preguntas:
+            [
+                new("rep-1", "¿Qué reportes están disponibles y cómo se exportan a PDF?",
+                    "En Reportes (/reportes) puedes generar informes de Citas, Pacientes, Tratamientos y Pagos usando rangos rápidos de fecha (hoy, 7 días, 30 días, este mes, etc.) o fechas personalizadas. Una vez generado el reporte en pantalla, aparece el botón 'Exportar PDF' en la parte superior.")
+            ]),
+        new(
+            Id: "administracion",
+            Categoria: "Administración",
+            Titulo: "Configuración, Usuarios, Roles y Auditoría",
+            Descripcion: "Datos institucionales de la clínica, control de acceso y trazabilidad.",
+            Preguntas:
+            [
+                new("adm-1", "¿Dónde actualizo el nombre, RNC o contacto de la clínica?",
+                    "En el menú lateral bajo Configuración > Datos de la clínica (/clinica). Pulsa 'Editar' para modificar el nombre comercial, RNC, eslogan, teléfono, correo y dirección."),
+                new("adm-2", "¿Cómo se configuran los permisos de cada rol?",
+                    "Desde Administración > Roles y permisos (/roles) selecciona un rol (Administrador, Recepcionista u Odontólogo) y marca o desmarca los permisos en la matriz de módulos y acciones. Los cambios se reflejan automáticamente al recargar las sesiones."),
+                new("adm-3", "¿Se pueden editar o borrar los registros de Auditoría?",
+                    "No. La Auditoría (/auditoria) es un registro histórico de solo lectura con métricas y filtros por texto, fechas, módulo, acción, usuario y entidad.")
+            ])
+    ];
+
+    private sealed record FaqItem(string Clave, string Titulo, string Respuesta);
+    private sealed record FaqSection(string Id, string Categoria, string Titulo, string Descripcion, IReadOnlyList<FaqItem> Preguntas);
 }

@@ -1,81 +1,215 @@
 ﻿@page "/centro-ayuda/soporte"
+@rendermode InteractiveServer
+@using System.Security.Claims
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IJSRuntime JS
 
-<PageTitle>Contactar Soporte</PageTitle>
+<PageTitle>Contactar soporte · Odentra</PageTitle>
 
-<div class="page-header">
-    <div>
-        <h1>Contactar soporte</h1>
-        <p>Obtén asistencia cuando tengas algún inconveniente con Odentra.</p>
+<div class="support-page">
+    <header class="subpage-header">
+        <div>
+            <a class="back-link" href="/centro-ayuda">← Volver al Centro de Ayuda</a>
+            <span class="page-eyebrow">Asistencia técnica</span>
+            <h1>Contactar soporte</h1>
+            <p>Comunícate con el equipo de soporte o prepara un resumen técnico para agilizar la atención.</p>
+        </div>
+        <div class="header-actions">
+            <a class="secondary-action" href="/centro-ayuda/problemas">Ver solución de problemas</a>
+        </div>
+    </header>
+
+    <div class="support-grid">
+        <div class="support-column">
+            <section class="panel-card">
+                <div class="panel-heading">
+                    <h2>Canales de atención</h2>
+                    <p>Si el inconveniente persiste tras consultar las guías y soluciones frecuentes.</p>
+                </div>
+
+                <ul class="contact-list">
+                    <li>
+                        <span class="contact-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="4" width="20" height="16" rx="2" />
+                                <path d="m22 7-10 6L2 7" />
+                            </svg>
+                        </span>
+                        <div class="contact-copy">
+                            <small>Correo electrónico</small>
+                            <a href="mailto:soporte@odentra.com">soporte@odentra.com</a>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="contact-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+                            </svg>
+                        </span>
+                        <div class="contact-copy">
+                            <small>Teléfono</small>
+                            <a href="tel:+18090000000">(809) 000-0000</a>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="contact-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <polyline points="12 7 12 12 15 14" />
+                            </svg>
+                        </span>
+                        <div class="contact-copy">
+                            <small>Horario de atención</small>
+                            <span>Lunes a viernes, de 8:00 AM a 5:00 PM</span>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-heading">
+                    <h2>Antes de reportar un problema</h2>
+                    <p>Reúne estos datos para recibir una respuesta más precisa.</p>
+                </div>
+
+                <ul class="checklist">
+                    <li>Tu nombre de usuario o correo de acceso.</li>
+                    <li>El módulo donde ocurrió el inconveniente (por ejemplo: Historia clínica, Expediente o Pagos).</li>
+                    <li>La acción exacta que estabas intentando realizar.</li>
+                    <li>El mensaje de alerta o error mostrado en pantalla.</li>
+                    <li>La fecha y hora aproximada del incidente (evita compartir datos clínicos sensibles del paciente).</li>
+                </ul>
+            </section>
+        </div>
+
+        <section class="panel-card">
+            <div class="panel-heading">
+                <h2>Preparar reporte de incidencia</h2>
+                <p>Completa estos campos para copiar el resumen o enviarlo directamente por correo.</p>
+            </div>
+
+            <div class="report-form">
+                <div class="field">
+                    <label for="support-user">Usuario</label>
+                    <input id="support-user" type="text" @bind="usuario" placeholder="Tu nombre o correo" />
+                </div>
+
+                <div class="field">
+                    <label for="support-module">Módulo afectado</label>
+                    <select id="support-module" @bind="modulo">
+                        @foreach (var item in Modulos)
+                        {
+                            <option value="@item">@item</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="support-action">¿Qué estabas intentando hacer?</label>
+                    <input id="support-action" type="text" @bind="accion" placeholder="Ej. Cerrar una consulta o exportar un reporte PDF" />
+                </div>
+
+                <div class="field">
+                    <label for="support-detail">Mensaje de error o detalle</label>
+                    <textarea id="support-detail" rows="3" @bind="detalle" placeholder="Describe brevemente el mensaje mostrado (sin datos sensibles de pacientes)"></textarea>
+                </div>
+
+                <div class="preview-box">
+                    <span class="preview-label">Vista previa del reporte</span>
+                    <pre>@ResumenFormateado</pre>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(estadoCopia))
+                {
+                    <div class="copy-feedback @(copiaExitosa ? "is-success" : "is-info")" role="status">@estadoCopia</div>
+                }
+
+                <div class="form-actions">
+                    <button type="button" class="secondary-action" @onclick="CopiarResumenAsync">
+                        Copiar resumen
+                    </button>
+                    <a class="primary-action" href="@MailtoUrl">
+                        Enviar por correo
+                    </a>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="page-footer-actions">
+        <a href="/centro-ayuda" class="secondary-action">← Volver al Centro de Ayuda</a>
     </div>
 </div>
 
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>¿Necesitas ayuda?</h2>
-    </div>
-
-    <p>
-        Si tienes algún problema con Odentra que no puedas
-        resolver mediante el Centro de Ayuda, puedes comunicarte
-        con el administrador del sistema.
-    </p>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Información de soporte</h2>
-    </div>
-
-    <div class="help-question">
-        <h3>📧 Correo electrónico</h3>
-        <p>soporte@odentra.com</p>
-    </div>
-
-    <div class="help-question">
-        <h3>📞 Teléfono</h3>
-        <p>(809) 000-0000</p>
-    </div>
-
-    <div class="help-question">
-        <h3>🕐 Horario de atención</h3>
-        <p>Lunes a viernes, de 8:00 AM a 5:00 PM.</p>
-    </div>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Antes de contactar soporte</h2>
-    </div>
-
-    <p>
-        Para poder ayudarte más rápido, proporciona la siguiente
-        información:
-    </p>
-
-    <ul>
-        <li>Tu nombre de usuario.</li>
-        <li>El módulo donde ocurrió el problema.</li>
-        <li>Qué estabas intentando realizar.</li>
-        <li>El mensaje de error mostrado.</li>
-        <li>La fecha y hora aproximada del problema.</li>
-    </ul>
-
-</section>
-
-
-<div class="form-actions">
-    <a class="cancel-action" href="/centro-ayuda">
-        Volver al Centro de Ayuda
-    </a>
-</div>
 @code {
+    private static readonly string[] Modulos =
+    [
+        "Inicio / Dashboard",
+        "Pacientes y Expediente",
+        "Odontólogos",
+        "Citas",
+        "Historia clínica, Planes y Adjuntos",
+        "Pendientes clínicos",
+        "Odontograma",
+        "Tratamientos",
+        "Pagos",
+        "Reportes y PDF",
+        "Datos de la clínica",
+        "Usuarios y Roles",
+        "Auditoría",
+        "Inicio de sesión"
+    ];
 
+    private string usuario = string.Empty;
+    private string modulo = "Historia clínica, Planes y Adjuntos";
+    private string accion = string.Empty;
+    private string detalle = string.Empty;
+    private string? estadoCopia;
+    private bool copiaExitosa;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            usuario = user.FindFirst(ClaimTypes.GivenName)?.Value
+                ?? user.FindFirst(ClaimTypes.Name)?.Value
+                ?? string.Empty;
+        }
+    }
+
+    private string ResumenFormateado =>
+        $"Reporte de soporte Odentra\n" +
+        $"Usuario: {(string.IsNullOrWhiteSpace(usuario) ? "No especificado" : usuario.Trim())}\n" +
+        $"Módulo: {modulo}\n" +
+        $"Fecha/hora: {DateTime.Now:dd/MM/yyyy HH:mm}\n" +
+        $"Acción: {(string.IsNullOrWhiteSpace(accion) ? "No especificada" : accion.Trim())}\n" +
+        $"Detalle: {(string.IsNullOrWhiteSpace(detalle) ? "Sin detalle adicional" : detalle.Trim())}";
+
+    private string MailtoUrl
+    {
+        get
+        {
+            var asunto = Uri.EscapeDataString($"[Soporte Odentra] Incidencia en {modulo}");
+            var cuerpo = Uri.EscapeDataString(ResumenFormateado);
+            return $"mailto:soporte@odentra.com?subject={asunto}&body={cuerpo}";
+        }
+    }
+
+    private async Task CopiarResumenAsync()
+    {
+        estadoCopia = null;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", ResumenFormateado);
+            copiaExitosa = true;
+            estadoCopia = "Resumen copiado al portapapeles.";
+        }
+        catch (Exception)
+        {
+            copiaExitosa = false;
+            estadoCopia = "No fue posible copiar automáticamente. Selecciona el texto de la vista previa o usa 'Enviar por correo'.";
+        }
+    }
 }

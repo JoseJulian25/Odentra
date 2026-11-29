@@ -1,118 +1,255 @@
 ﻿@page "/centro-ayuda/problemas"
+@rendermode InteractiveServer
 
-<PageTitle>Solución de Problemas</PageTitle>
+<PageTitle>Solución de problemas · Odentra</PageTitle>
 
-<div class="page-header">
-    <div>
-        <h1>Solución de problemas</h1>
-        <p>Soluciones para inconvenientes comunes dentro de Odentra.</p>
-    </div>
-</div>
+<div class="problems-page">
+    <header class="subpage-header">
+        <div>
+            <a class="back-link" href="/centro-ayuda">← Volver al Centro de Ayuda</a>
+            <span class="page-eyebrow">Diagnóstico rápido</span>
+            <h1>Solución de problemas</h1>
+            <p>Causas frecuentes y soluciones directas ante bloqueos, validaciones o errores de operación en Odentra.</p>
+        </div>
+        <div class="header-actions">
+            <a class="secondary-action" href="/centro-ayuda/soporte">Contactar soporte</a>
+        </div>
+    </header>
 
+    <section class="filter-panel" aria-label="Filtrar problemas">
+        <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="text"
+                   value="@busqueda"
+                   @oninput="OnBuscar"
+                   placeholder="Describe lo que ocurre: no puedo cerrar consulta, adjunto, permiso, pago..."
+                   aria-label="Buscar en solución de problemas" />
+            @if (!string.IsNullOrWhiteSpace(busqueda))
+            {
+                <button type="button" class="clear-btn" @onclick="LimpiarFiltros" aria-label="Limpiar búsqueda">&times;</button>
+            }
+        </div>
 
-<section class="form-panel">
+        <div class="category-pills" role="group" aria-label="Categorías">
+            @foreach (var categoria in Categorias)
+            {
+                <button type="button"
+                        class="category-pill @(categoriaActiva == categoria ? "is-active" : "")"
+                        @onclick="() => categoriaActiva = categoria">
+                    @categoria
+                </button>
+            }
+        </div>
+    </section>
 
-    <div class="section-heading">
-        <h2>Problemas con pacientes</h2>
-    </div>
-
-    <div class="help-question">
-        <h3>No puedo guardar el paciente</h3>
-
-        <p>
-            Verifica que todos los campos obligatorios estén
-            completos y que la identificación no esté registrada
-            anteriormente.
-        </p>
-    </div>
-
-    <div class="help-question">
-        <h3>No encuentro un paciente</h3>
-
-        <p>
-            Comprueba que el nombre o identificación estén
-            escritos correctamente. También verifica si estás
-            aplicando algún filtro.
-        </p>
-    </div>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Problemas con citas</h2>
-    </div>
-
-    <div class="help-question">
-        <h3>No puedo crear una cita</h3>
-
-        <p>
-            Verifica que hayas seleccionado un paciente,
-            odontólogo, fecha y hora válidos.
-        </p>
+    <div class="toolbar-meta">
+        <span>@TotalCasosVisibles @(TotalCasosVisibles == 1 ? "caso documentado" : "casos documentados")</span>
     </div>
 
-    <div class="help-question">
-        <h3>El odontólogo no está disponible</h3>
+    @if (GruposFiltrados.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No encontramos casos para "@busqueda"</strong>
+            <span>Prueba con otras palabras o revisa todas las categorías disponibles.</span>
+            <button type="button" class="secondary-action" @onclick="LimpiarFiltros">Ver todos los casos</button>
+        </div>
+    }
+    else
+    {
+        <div class="problem-groups">
+            @foreach (var grupo in GruposFiltrados)
+            {
+                <section class="problem-group" id="@grupo.Id">
+                    <div class="group-heading">
+                        <div>
+                            <span class="group-category">@grupo.Categoria</span>
+                            <h2>@grupo.Titulo</h2>
+                        </div>
+                        <span class="group-count">@grupo.Casos.Count</span>
+                    </div>
 
-        <p>
-            Comprueba si el odontólogo ya tiene una cita
-            registrada para ese horario. Si existe un conflicto,
-            selecciona otro horario disponible.
-        </p>
+                    <div class="cases-grid">
+                        @foreach (var caso in grupo.Casos)
+                        {
+                            <article class="case-card">
+                                <h3>@caso.Sintoma</h3>
+                                <div class="case-block">
+                                    <span class="case-label">Por qué ocurre</span>
+                                    <p>@caso.Causa</p>
+                                </div>
+                                <div class="case-block is-solution">
+                                    <span class="case-label">Cómo resolverlo</span>
+                                    <p>@caso.Solucion</p>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    }
+
+    <section class="still-stuck-card">
+        <div>
+            <h2>¿El inconveniente continúa?</h2>
+            <p>Si ya verificaste estas opciones y el problema persiste, prepara un reporte para el equipo de soporte.</p>
+        </div>
+        <a href="/centro-ayuda/soporte" class="primary-action">Ir a Contactar soporte</a>
+    </section>
+
+    <div class="page-footer-actions">
+        <a href="/centro-ayuda" class="secondary-action">← Volver al Centro de Ayuda</a>
+        <a href="/centro-ayuda/guias" class="secondary-action">Ver guías rápidas</a>
     </div>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Problemas con permisos</h2>
-    </div>
-
-    <div class="help-question">
-        <h3>No puedo acceder a un módulo</h3>
-
-        <p>
-            Es posible que tu usuario no tenga los permisos
-            necesarios para acceder a ese módulo. Comunícate
-            con el administrador del sistema para verificar
-            tu rol y permisos.
-        </p>
-    </div>
-
-</section>
-
-
-<section class="form-panel">
-
-    <div class="section-heading">
-        <h2>Problemas con el inicio de sesión</h2>
-    </div>
-
-    <div class="help-question">
-        <h3>No puedo iniciar sesión</h3>
-
-        <p>
-            Verifica que tu usuario y contraseña sean correctos.
-            Recuerda comprobar las mayúsculas y minúsculas.
-            Si el problema continúa, solicita asistencia al
-            administrador.
-        </p>
-    </div>
-
-</section>
-
-
-<div class="form-actions">
-    <a class="cancel-action" href="/centro-ayuda">
-        Volver al Centro de Ayuda
-    </a>
 </div>
 
 @code {
+    private static readonly string[] Categorias =
+        ["Todos", "Clínica y archivos", "Pacientes y citas", "Tratamientos y pagos", "Acceso y reportes"];
 
+    private string busqueda = string.Empty;
+    private string categoriaActiva = "Todos";
+
+    private void OnBuscar(ChangeEventArgs args)
+    {
+        busqueda = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void LimpiarFiltros()
+    {
+        busqueda = string.Empty;
+        categoriaActiva = "Todos";
+    }
+
+    private int TotalCasosVisibles => GruposFiltrados.Sum(g => g.Casos.Count);
+
+    private IReadOnlyList<ProblemGroup> GruposFiltrados
+    {
+        get
+        {
+            var term = busqueda.Trim();
+            var resultado = new List<ProblemGroup>();
+
+            foreach (var grupo in Grupos)
+            {
+                if (categoriaActiva != "Todos" && grupo.Categoria != categoriaActiva)
+                {
+                    continue;
+                }
+
+                var casos = term.Length == 0
+                    ? grupo.Casos
+                    : grupo.Casos.Where(c =>
+                        c.Sintoma.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        c.Causa.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        c.Solucion.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        grupo.Titulo.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                if (casos.Count > 0)
+                {
+                    resultado.Add(grupo with { Casos = casos });
+                }
+            }
+
+            return resultado;
+        }
+    }
+
+    private static readonly IReadOnlyList<ProblemGroup> Grupos =
+    [
+        new(
+            Id: "clinica",
+            Categoria: "Clínica y archivos",
+            Titulo: "Historia clínica, Planes, Adjuntos y Odontograma",
+            Casos:
+            [
+                new(
+                    Sintoma: "No puedo cerrar una consulta clínica",
+                    Causa: "El sistema impide cerrar consultas vacías para mantener la calidad del expediente.",
+                    Solucion: "Pulsa 'Completar consulta' y registra el Diagnóstico y el Plan de tratamiento (o marca la casilla 'No requiere tratamiento'). Luego vuelve a intentar 'Cerrar consulta'."),
+                new(
+                    Sintoma: "Necesito corregir una consulta que ya aparece Cerrada",
+                    Causa: "Una vez cerrada, la consulta queda de solo lectura para proteger su registro original.",
+                    Solucion: "Si tienes el permiso HistoriaClinica.Editar, utiliza el botón 'Agregar enmienda' dentro de la consulta para dejar constancia de la aclaración con fecha y usuario."),
+                new(
+                    Sintoma: "No puedo agregar, editar o eliminar ítems del Plan estructurado",
+                    Causa: "Los ítems solo se modifican mientras el plan está en estado Borrador.",
+                    Solucion: "Una vez aprobado el plan ya no admite cambios en sus ítems; solo puedes ejecutar, completar o cancelar según corresponda."),
+                new(
+                    Sintoma: "El sistema rechaza un archivo adjunto al intentar subirlo",
+                    Causa: "Solo se aceptan imágenes JPG, JPEG, PNG, WEBP o documentos PDF de hasta 10 MB cuyo tipo MIME coincida con la extensión.",
+                    Solucion: "Verifica que el archivo no supere los 10 MB, que tenga una extensión permitida y que la consulta no esté en estado Cancelada."),
+                new(
+                    Sintoma: "Puedo ver el Odontograma pero no guardar cambios",
+                    Causa: "Tu rol tiene permiso de consulta (Odontograma.Ver) pero no de edición (Odontograma.Editar).",
+                    Solucion: "Solicita al administrador que revise tu rol en Roles y permisos o pide a un odontólogo autorizado registrar el cambio.")
+            ]),
+        new(
+            Id: "pacientes-citas",
+            Categoria: "Pacientes y citas",
+            Titulo: "Pacientes, Expediente y Citas",
+            Casos:
+            [
+                new(
+                    Sintoma: "No puedo guardar el registro de un paciente",
+                    Causa: "Falta completar algún campo obligatorio o la identificación/cédula ya está registrada en otro paciente.",
+                    Solucion: "Revisa los mensajes de validación bajo cada campo y busca en Pacientes si el registro ya existía previamente."),
+                new(
+                    Sintoma: "No encuentro un paciente al buscarlo en Odontograma o Citas",
+                    Causa: "Los selectores de nuevas citas y odontograma muestran únicamente pacientes en estado Activo.",
+                    Solucion: "Ve al módulo Pacientes, abre la ficha del paciente y verifica si fue marcado como Inactivo; de ser necesario, pulsa 'Activar'."),
+                new(
+                    Sintoma: "El odontólogo no aparece disponible o hay conflicto al crear una cita",
+                    Causa: "El profesional ya tiene otra cita activa en esa misma franja horaria o su registro está inactivo.",
+                    Solucion: "Selecciona otro horario disponible o elige otro odontólogo activo para esa consulta."),
+                new(
+                    Sintoma: "No aparece el botón Editar en una cita",
+                    Causa: "Las citas Confirmadas o en estado final (Atendida, Cancelada o No asistió) bloquean la edición directa.",
+                    Solucion: "Si la cita está en estado final, utiliza 'Reprogramar' para agendar una nueva cita con los datos precargados.")
+            ]),
+        new(
+            Id: "finanzas",
+            Categoria: "Tratamientos y pagos",
+            Titulo: "Tratamientos realizados, Planes y Pagos",
+            Casos:
+            [
+                new(
+                    Sintoma: "No puedo cancelar un tratamiento realizado o ítem de plan",
+                    Causa: "El sistema protege la integridad contable y rechaza cancelar tratamientos que ya tienen pagos registrados.",
+                    Solucion: "Verifica el historial de cuotas en Pagos; si tiene abonos asociados no puede anularse."),
+                new(
+                    Sintoma: "No puedo registrar un pago sobre un tratamiento",
+                    Causa: "El monto ingresado supera el saldo pendiente del tratamiento o la deuda ya está saldada.",
+                    Solucion: "Consulta el saldo exacto en la fila de Pagos o en /pagos/{id} e introduce un monto positivo menor o igual al saldo pendiente."),
+                new(
+                    Sintoma: "No veo los precios ni los eventos de pago en Expediente o Pendientes",
+                    Causa: "La información financiera está oculta si el usuario no posee el permiso Pagos.Ver.",
+                    Solucion: "Si tu función requiere ver montos o cobros, solicita al administrador habilitar el permiso Pagos.Ver para tu rol.")
+            ]),
+        new(
+            Id: "acceso",
+            Categoria: "Acceso y reportes",
+            Titulo: "Permisos, Sesión y Reportes PDF",
+            Casos:
+            [
+                new(
+                    Sintoma: "Aparece la pantalla 'Acceso denegado' o falta un módulo en el menú",
+                    Causa: "El menú lateral y las rutas validan los permisos configurados para tu rol.",
+                    Solucion: "Comunícate con un Administrador para revisar tu rol asignado en Usuarios y los permisos habilitados en Roles y permisos."),
+                new(
+                    Sintoma: "No puedo iniciar sesión o mi cuenta aparece bloqueada",
+                    Causa: "Credenciales incorrectas, cuenta desactivada o bloqueo temporal tras 5 intentos fallidos consecutivos.",
+                    Solucion: "Verifica correo y mayúsculas/minúsculas de tu contraseña. Si alcanzaste el límite de intentos, espera unos minutos o contacta al administrador para validar tu estado."),
+                new(
+                    Sintoma: "No aparece el botón 'Exportar PDF' en Reportes",
+                    Causa: "El botón de descarga solo se habilita después de generar un reporte en pantalla.",
+                    Solucion: "Elige el tipo de reporte (Citas, Pacientes, Tratamientos o Pagos), configura el rango de fechas y presiona 'Generar reporte'.")
+            ])
+    ];
+
+    private sealed record ProblemCase(string Sintoma, string Causa, string Solucion);
+    private sealed record ProblemGroup(string Id, string Categoria, string Titulo, IReadOnlyList<ProblemCase> Casos);
 }
