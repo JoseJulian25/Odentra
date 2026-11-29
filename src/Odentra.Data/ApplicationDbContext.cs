@@ -211,7 +211,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(record => new { record.PacienteId, record.PiezaDentalId }).IsUnique();
             entity.HasOne(record => record.Paciente).WithMany(patient => patient.RegistrosOdontograma).HasForeignKey(record => record.PacienteId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(record => record.PiezaDental).WithMany(tooth => tooth.RegistrosOdontograma).HasForeignKey(record => record.PiezaDentalId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(record => record.Odontologo).WithMany(dentist => dentist.RegistrosOdontograma).HasForeignKey(record => record.OdontologoId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(record => record.Odontologo).WithMany(dentist => dentist.RegistrosOdontograma).HasForeignKey(record => record.OdontologoId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<HistorialOdontograma>(entity =>
@@ -234,6 +234,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasOne(history => history.Odontologo)
                 .WithMany(dentist => dentist.HistorialOdontograma)
                 .HasForeignKey(history => history.OdontologoId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(history => history.Consulta)
                 .WithMany(consultation => consultation.HistorialOdontograma)

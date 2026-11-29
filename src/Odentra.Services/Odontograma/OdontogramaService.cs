@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Identity;
 using Odentra.Data.Entities;
 using Odentra.Data.Repositories;
+using Odentra.Services.Autorizacion;
 using Odentra.Services.Odontograma.DTOs;
 
 namespace Odentra.Services.Odontograma;
@@ -28,7 +30,8 @@ namespace Odentra.Services.Odontograma;
 /// </summary>
 public sealed class OdontogramaService(
     IOdontogramaRepository repository,
-    IPacienteRepository pacienteRepository) : IOdontogramaService
+    IPacienteRepository pacienteRepository,
+    UserManager<Usuario> userManager) : IOdontogramaService
 {
     // =========================================================================================
     // 1) BUSCAR PACIENTES  →  alimenta el panel de búsqueda de la pantalla del odontograma
@@ -79,7 +82,9 @@ public sealed class OdontogramaService(
                 Estado = record.Estado,
                 Observaciones = record.Observaciones,
                 FechaModificacion = record.FechaModificacion,
-                Odontologo = $"{record.Odontologo.Nombres} {record.Odontologo.Apellidos}"
+                Odontologo = record.Odontologo is null
+                    ? "Administrador (ver auditoría)"
+                    : $"{record.Odontologo.Nombres} {record.Odontologo.Apellidos}".Trim()
             }
             // Caso B: no hay registro → la pieza se muestra sin estado (sana, sin datos).
             : new OdontogramaPiezaDto { Id = piece.Id, NumeroFDI = piece.NumeroFDI, Nombre = piece.Nombre })
@@ -107,13 +112,15 @@ public sealed class OdontogramaService(
                 item.Fecha,
                 item.EstadoAnterior,
                 item.EstadoNuevo,
-                $"{item.Odontologo.Nombres} {item.Odontologo.Apellidos}".Trim(),
+                item.Odontologo is null
+                    ? "Administrador (ver auditoría)"
+                    : $"{item.Odontologo.Nombres} {item.Odontologo.Apellidos}".Trim(),
                 item.Observaciones))
             .ToList();
     }
 
     // =========================================================================================
-    // 3) GUARDAR EL ESTADO DE UNA PIEZA  →  cuando el odontólogo hace clic en un diente
+    // 3) GUARDAR EL ESTADO DE UNA PIEZA  →  cuando un usuario autorizado edita un diente
     // =========================================================================================
 
     /// <summary>
@@ -143,10 +150,17 @@ public sealed class OdontogramaService(
             throw new InvalidOperationException("No se pudo identificar al usuario actual.");
         }
 
-        // Paso 1: saber QUÉ odontólogo es el usuario que está en sesión (queda guardado como
-        // el responsable del cambio). Si su usuario no está ligado a un odontólogo, se corta.
-        var odontologoId = await repository.GetOdontologoIdByUserAsync(userId, cancellationToken)
-            ?? throw new InvalidOperationException("El usuario actual no está asociado a un odontólogo.");
+        // Los odontólogos se registran como responsables clínicos. Si el usuario es
+        // administrador y no tiene perfil odontológico, el autor queda en auditoría.
+        var odontologoId = await repository.GetOdontologoIdByUserAsync(userId, cancellationToken);
+        if (odontologoId is null)
+        {
+            var usuario = await userManager.FindByIdAsync(userId);
+            if (usuario is null || !await userManager.IsInRoleAsync(usuario, RolesOdentra.Administrador))
+            {
+                throw new InvalidOperationException("El usuario actual no está asociado a un odontólogo.");
+            }
+        }
 
         var paciente = await pacienteRepository.GetByIdAsync(pacienteId, cancellationToken)
             ?? throw new InvalidOperationException("El paciente seleccionado no existe.");

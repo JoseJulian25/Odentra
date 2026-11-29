@@ -154,7 +154,9 @@ public sealed class HistoriaClinicaService(
                             history.EstadoAnterior,
                             history.EstadoNuevo,
                             history.Fecha,
-                            $"{history.Odontologo.Nombres} {history.Odontologo.Apellidos}".Trim(),
+                            history.Odontologo is null
+                                ? "Administrador (ver auditoría)"
+                                : $"{history.Odontologo.Nombres} {history.Odontologo.Apellidos}".Trim(),
                             history.Observaciones))
                         .ToList(),
                     consulta.Addendas

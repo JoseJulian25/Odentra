@@ -402,7 +402,7 @@ namespace Odentra.Data.Migrations
                     b.Property<string>("Observaciones")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("OdontologoId")
+                    b.Property<int?>("OdontologoId")
                         .HasColumnType("int");
 
                     b.Property<int>("PacienteId")
@@ -873,7 +873,7 @@ namespace Odentra.Data.Migrations
                     b.Property<string>("Observaciones")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("OdontologoId")
+                    b.Property<int?>("OdontologoId")
                         .HasColumnType("int");
 
                     b.Property<int>("PacienteId")
@@ -1276,8 +1276,7 @@ namespace Odentra.Data.Migrations
                     b.HasOne("Odentra.Data.Entities.Odontologo", "Odontologo")
                         .WithMany("HistorialOdontograma")
                         .HasForeignKey("OdontologoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Odentra.Data.Entities.Paciente", "Paciente")
                         .WithMany("HistorialOdontograma")
@@ -1404,8 +1403,7 @@ namespace Odentra.Data.Migrations
                     b.HasOne("Odentra.Data.Entities.Odontologo", "Odontologo")
                         .WithMany("RegistrosOdontograma")
                         .HasForeignKey("OdontologoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Odentra.Data.Entities.Paciente", "Paciente")
                         .WithMany("RegistrosOdontograma")

@@ -262,7 +262,7 @@
                             <div class="last-change">
                                 <span>Última modificación</span>
                                 <strong>@selectedPiece.FechaModificacion.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong>
-                                <small>@(selectedPiece.Odontologo ?? "Odontólogo no disponible")</small>
+                                <small>@(selectedPiece.Odontologo ?? "Responsable no disponible")</small>
                             </div>
                         }
 
@@ -304,7 +304,7 @@
                         else
                         {
                             <div class="read-only-note">
-                                Tu rol tiene acceso de consulta. Solo un odontólogo autorizado puede modificar el odontograma.
+                                Tu rol tiene acceso de consulta. Solo un odontólogo autorizado o un administrador puede modificar el odontograma.
                             </div>
                         }
 
@@ -404,11 +404,11 @@
         try
         {
             // Paso 1: ver quién está conectado y si puede editar el odontograma.
-            // También se guarda el id del usuario, porque al guardar una pieza queda
-            // registrado qué odontólogo hizo el cambio.
+            // También se guarda el id del usuario para registrar el actor en auditoría.
             var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
             var user = authenticationState.User;
-            canEdit = user.HasClaim(PermissionCatalog.ClaimType, "Odontograma.Editar");
+            canEdit = user.HasClaim(PermissionCatalog.ClaimType, "Odontograma.Editar")
+                || user.IsInRole(RolesOdentra.Administrador);
             canCreateTratamiento = user.HasClaim(PermissionCatalog.ClaimType, "Tratamientos.Crear");
             userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             selectedConsultaId = ConsultaDesdeUrl is > 0 ? ConsultaDesdeUrl : null;
@@ -581,7 +581,7 @@
 
     /// <summary>
     /// Guarda en la base de datos el estado y las observaciones de la pieza elegida
-    /// (solo lo pueden hacer los roles con permiso "Odontograma.Editar").
+    /// (solo odontólogos con permiso o usuarios con rol Administrador).
     /// </summary>
     private async Task SaveSelectedPieceAsync()
     {

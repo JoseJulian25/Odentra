@@ -36,16 +36,40 @@
 .plan-message { margin: 8px 12px; padding: 8px 10px; border-radius: 4px; font-size: 10px; }
 .plan-error { background: #fef2f2; color: #b91c1c; }
 .plan-success { background: #f0fdf4; color: #15803d; }
-.plan-modal { max-width: 540px; }
-.plan-modal .modal-body { gap: 12px; }
-.plan-modal .form-control { width: 100%; min-height: 34px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #1e293b; font: inherit; font-size: 12px; }
-.plan-modal .form-control:focus { outline: 2px solid #bfdbfe; border-color: #60a5fa; }
-.plan-modal .validation-message { color: #dc2626; font-size: 10px; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(15, 23, 42, .45); }
+.plan-modal { display: flex; width: min(540px, 100%); max-height: calc(100vh - 24px); flex-direction: column; border-radius: 14px; background: #fff; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, .1); }
+.plan-modal .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #e2e8f0; }
+.plan-modal .modal-title { margin: 0; color: #1e293b; font-size: 16px; font-weight: 700; }
+.plan-modal .modal-close-btn { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: #64748b; font-size: 22px; cursor: pointer; }
+.plan-modal .modal-close-btn:hover { background: #f1f5f9; color: #1e293b; }
+.plan-modal .modal-close-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.plan-modal ::deep form { display: flex; min-height: 0; flex-direction: column; }
+.plan-modal .modal-body { display: flex; min-height: 0; flex-direction: column; gap: 12px; padding: 18px 20px; overflow-y: auto; }
+.plan-modal .form-group { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+.plan-modal .form-group label { color: #475569; font-size: 12px; font-weight: 600; }
+.plan-modal ::deep .form-control { display: block; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1e293b; font: inherit; font-size: 13px; box-sizing: border-box; }
+.plan-modal ::deep select.form-control { cursor: pointer; }
+.plan-modal ::deep textarea.form-control { min-height: 88px; resize: vertical; }
+.plan-modal ::deep .form-control:hover { border-color: #94a3b8; }
+.plan-modal ::deep .form-control:focus { border-color: #2563eb; outline: 2px solid #bfdbfe; outline-offset: 1px; }
+.plan-modal ::deep .form-control:disabled { background: #f8fafc; color: #94a3b8; cursor: not-allowed; }
+.plan-modal ::deep .validation-message { color: #dc2626; font-size: 11px; }
+.plan-modal .modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.plan-modal .modal-footer button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 0 14px; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.plan-modal .primary-action { border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+.plan-modal .primary-action:hover:not(:disabled) { background: #1d4ed8; }
+.plan-modal .secondary-action { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+.plan-modal .secondary-action:hover { background: #f1f5f9; }
+.plan-modal .modal-footer button:disabled { opacity: .6; cursor: wait; }
+.plan-modal .modal-footer button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .plan-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .plan-modal-total { color: #475569; font-size: 12px; text-align: right; }
 .plan-modal-total strong { color: #1e293b; }
 
 @media (max-width: 650px) {
+    .plan-modal { max-height: calc(100vh - 24px); }
+    .plan-modal .modal-header, .plan-modal .modal-body, .plan-modal .modal-footer { padding-right: 16px; padding-left: 16px; }
+    .plan-modal .modal-footer > button { flex: 1; }
     .plan-item { flex-direction: column; }
     .plan-item-meta { align-items: flex-start; width: 100%; }
     .plan-item-actions { justify-content: flex-start; }

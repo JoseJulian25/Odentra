@@ -77,11 +77,14 @@ public sealed class ExpedienteService(IExpedienteRepository repository) : IExped
         eventos.AddRange(registrosOdontograma.Select(registro =>
         {
             var estado = EstadoOdontogramaTexto(registro.Estado);
+            var autor = registro.Odontologo is null
+                ? "Administrador (ver auditoría)"
+                : Nombre(registro.Odontologo.Nombres, registro.Odontologo.Apellidos);
             return new ExpedienteEventoDto(
                 FechaLocalDesdeUtc(registro.FechaModificacion),
                 TipoEventoExpediente.Odontograma,
                 $"Odontograma: pieza {registro.PiezaDental.NumeroFDI} — {estado}",
-                $"{Texto(registro.Observaciones, "Sin observaciones")} · Odontólogo: {Nombre(registro.Odontologo.Nombres, registro.Odontologo.Apellidos)}",
+                $"{Texto(registro.Observaciones, "Sin observaciones")} · Autor del cambio: {autor}",
                 estado,
                 registro.Id,
                 registro.PiezaDentalId,
