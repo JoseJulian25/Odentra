@@ -101,3 +101,170 @@
     .status-field, .secondary-action { width: 100%; }
     .secondary-action { min-height: 36px; }
 }
+
+/* ============================================================
+   MODAL DE REGISTRO DE PAGO (diseño mejorado)
+   ============================================================ */
+.modal-card {
+    max-width: 460px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 28px 60px -20px rgba(15, 23, 42, .45);
+}
+
+.modal-header {
+    align-items: flex-start;
+    padding: 20px 22px;
+    background: linear-gradient(180deg, #ffffff, #f8fafc);
+}
+
+.modal-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.modal-icon {
+    display: grid;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: #fff;
+    box-shadow: 0 10px 20px -12px rgba(37, 99, 235, .9);
+}
+
+.modal-icon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.modal-title {
+    font-size: 18px;
+    letter-spacing: -.01em;
+}
+
+.modal-subtitle {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+
+.modal-close-btn {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 8px;
+    font-size: 22px;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.modal-close-btn:hover {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.modal-body {
+    gap: 15px;
+    padding: 20px 22px;
+}
+
+.pay-summary {
+    gap: 6px;
+    padding: 14px;
+    border-color: #dbe7f7;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #eff6ff, #f8fbff);
+}
+
+.pay-summary span {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.pay-summary strong {
+    color: #1e293b;
+}
+
+.form-label {
+    font-size: 11.5px;
+    font-weight: 650;
+}
+
+.modal-card ::deep .form-control,
+.modal-card .form-control {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 13px;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .04);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.modal-card ::deep textarea.form-control,
+.modal-card textarea.form-control {
+    height: auto;
+    min-height: 80px;
+    padding: 11px 13px;
+    resize: vertical;
+}
+
+.modal-card ::deep select.form-control,
+.modal-card select.form-control {
+    padding-right: 36px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 15px;
+}
+
+.modal-card ::deep .form-control:hover,
+.modal-card .form-control:hover {
+    border-color: #94a3b8;
+}
+
+.modal-card ::deep .form-control:focus,
+.modal-card .form-control:focus {
+    border-color: #2563eb;
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, .14);
+}
+
+.modal-footer {
+    padding: 15px 22px;
+}
+
+.btn-cancel,
+.btn-primary {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 9px;
+    font-size: 12.5px;
+}
+
+.btn-primary {
+    font-weight: 650;
+    background: linear-gradient(180deg, #3b82f6, #2563eb);
+    box-shadow: 0 12px 22px -14px rgba(37, 99, 235, .95);
+    transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #2563eb, #1d4ed8);
+    box-shadow: 0 16px 26px -14px rgba(37, 99, 235, 1);
+    transform: translateY(-1px);
+}
+
+.alert-error {
+    margin: 14px 22px 0;
+    border-radius: 9px;
+    font-weight: 500;
+}

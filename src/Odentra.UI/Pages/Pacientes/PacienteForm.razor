@@ -29,7 +29,25 @@
 <PageTitle>@(IsEditing ? "Editar paciente" : "Registrar paciente") · Odentra</PageTitle>
 
 <div class="patient-form-page">
-    <div class="page-header"><div><a class="back-link" href="/pacientes">← Pacientes </a><h1>@(IsEditing ? "Editar paciente 👤" : "Registrar paciente 👤")</h1><p>@(IsEditing ? "Actualiza la información administrativa del paciente." : "Registra la información general del paciente.")</p></div></div>
+    <header class="page-header">
+        <div class="header-bar">
+            <a class="back-link" href="/pacientes">← Volver a pacientes</a>
+            <span class="header-chip">Ficha del paciente</span>
+        </div>
+        <div class="header-main">
+            <span class="header-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+            </span>
+            <div class="header-copy">
+                <span class="page-eyebrow">Datos administrativos</span>
+                <h1>@(IsEditing ? "Editar paciente 👤" : "Registrar paciente 👤")</h1>
+                <p>@(IsEditing ? "Actualiza la información administrativa del paciente." : "Registra la información general del paciente.")</p>
+            </div>
+        </div>
+    </header>
     @if (loading)
     {
         <div class="form-state">Cargando información...</div>
@@ -50,7 +68,7 @@
 
     <section class="form-panel">
         <div class="section-heading">
-            <h2>Información personal</h2>
+            <div><span class="section-kicker">01</span><h2>Información personal</h2></div>
             <span>Campos obligatorios marcados en el formulario</span>
         </div>
 
@@ -112,7 +130,8 @@
 
     <section class="form-panel">
         <div class="section-heading">
-            <h2>Información de contacto</h2>
+            <div><span class="section-kicker">02</span><h2>Información de contacto</h2></div>
+            <span>Datos para comunicarnos con el paciente</span>
         </div>
 
         <div class="form-grid">
@@ -140,7 +159,8 @@
 
     <section class="form-panel">
         <div class="section-heading">
-            <h2>Contacto de emergencia</h2>
+            <div><span class="section-kicker">03</span><h2>Contacto de emergencia</h2></div>
+            <span>Persona a contactar en caso de urgencia</span>
         </div>
 
         <div class="form-grid">
@@ -173,8 +193,8 @@
     <AuthorizeView Policy="HistoriaClinica.Crear" Context="clinica">
         <section class="form-panel allergy-panel">
             <div class="section-heading">
-                <h2>Alergias</h2>
-                <span>Dato clínico</span>
+                <div><span class="section-kicker">04</span><h2>Alergias</h2></div>
+                <span>Dato clínico relevante</span>
             </div>
 
             <div class="allergy-body">
