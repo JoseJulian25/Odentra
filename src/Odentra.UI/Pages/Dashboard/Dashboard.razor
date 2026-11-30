@@ -189,38 +189,6 @@
         </section>
     </div>
 
-    @* --- PANEL DE ACTIVIDAD RECIENTE --- *@
-    <section class="dashboard-panel activity-panel">
-        <div class="panel-heading">
-            <h2>Actividad reciente</h2>
-        </div>
-
-        <div class="activity-scroll" style="max-height: 270px; overflow-y: auto;">
-        @if (loading)
-        {
-            <div style="padding: 20px; text-align: center; color: #64748b; font-size: 12px;">
-                Cargando actividad reciente...
-            </div>
-        }
-        else if (!actividadesRecientes.Any())
-        {
-            <div style="padding: 20px; text-align: center; color: #64748b; font-size: 12px;">
-                No hay actividad reciente registrada.
-            </div>
-        }
-        else
-        {
-            @foreach (var act in actividadesRecientes)
-            {
-                <div class="activity-row">
-                    <span class="activity-icon @GetActividadClase(act)">@GetActividadSimbolo(act)</span>
-                    <span>@act.Descripcion</span>
-                    <small>@act.Usuario · @ObtenerTiempoRelativo(act.FechaHora)</small>
-                </div>
-            }
-        }
-        </div>
-    </section>
 </div>
 
 @code {
