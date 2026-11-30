@@ -27,6 +27,13 @@ public interface IHistoriaClinicaRepository
     /// </summary>
     Task<ConsultaClinica?> GetConsultaAsync(int consultaId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Indica si la consulta ya tiene una decisión clínica de tratamiento: un plan estructurado
+    /// con al menos un ítem vigente o un tratamiento realizado no cancelado. Se usa al cerrar
+    /// la consulta para no exigir el texto libre del plan cuando el trabajo ya está en el plan.
+    /// </summary>
+    Task<bool> TienePlanOTratamientoAsync(int consultaId, CancellationToken cancellationToken = default);
+
     Task<ConsultaAdjunto?> GetAdjuntoAsync(int adjuntoId, CancellationToken cancellationToken = default);
 
     /// <summary>

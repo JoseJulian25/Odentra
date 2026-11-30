@@ -118,7 +118,8 @@ public sealed record ConsultaClinicaItemDto(
     IReadOnlyList<ConsultaTratamientoItemDto> Tratamientos,
     IReadOnlyList<ConsultaOdontogramaCambioDto> CambiosOdontograma,
     IReadOnlyList<ConsultaAddendumItemDto> Enmiendas,
-    IReadOnlyList<ConsultaAdjuntoItemDto> Adjuntos);
+    IReadOnlyList<ConsultaAdjuntoItemDto> Adjuntos,
+    bool TienePlanTratamiento);
 
 /// <summary>
 /// Datos que el usuario escribe en la ventana "+ Nueva consulta": es lo que viaja de la
@@ -155,8 +156,7 @@ public sealed class ConsultaClinicaFormDto
     [StringLength(300, ErrorMessage = "El motivo no puede superar los 300 caracteres.")]
     public string? Motivo { get; set; }
 
-    /// <summary>Diagnóstico (obligatorio): qué encontró el odontólogo.</summary>
-    [Required(ErrorMessage = "El diagnóstico es obligatorio.")]
+    /// <summary>Diagnóstico (opcional): qué encontró el odontólogo.</summary>
     [StringLength(1000, ErrorMessage = "El diagnóstico no puede superar los 1000 caracteres.")]
     public string? Diagnostico { get; set; }
 

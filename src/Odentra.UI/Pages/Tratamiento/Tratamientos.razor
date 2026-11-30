@@ -260,7 +260,7 @@
                                     </td>
                                     <td class="col-actions">
                                         <div class="action-group">
-                                            @if (item.Estado == EstadoTratamiento.EnProceso && item.Saldo > 0)
+                                            @if (item.EstadoPago != EstadoFinanciero.Pagado)
                                             {
                                                 <AuthorizeView Policy="Pagos.Crear">
                                                     <Authorized>
@@ -510,8 +510,9 @@
                         </div>
                     </div>
 
-                    @* Precio final y estado clínico inicial. *@
-                    <div class="form-section-title">Facturación y estado inicial</div>
+                    @* Precio final del tratamiento. El estado clínico inicial siempre es
+                       "En proceso" y se cambia desde las acciones del detalle. *@
+                    <div class="form-section-title">Facturación</div>
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label" for="realizado-precio">Precio (RD$)</label>
@@ -520,12 +521,6 @@
                                          step="0.01"
                                          class="form-control" />
                             <ValidationMessage For="() => realizadoForm.Precio" class="field-error" />
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label" for="realizado-estado">Estado inicial</label>
-                            <input id="realizado-estado" class="form-control" value="En proceso" readonly />
-                            <p class="form-hint">El estado se cambia desde las acciones del tratamiento.</p>
                         </div>
                     </div>
 
@@ -647,14 +642,6 @@
             <div class="modal-footer">
                 @if (detalle.Estado == EstadoTratamiento.EnProceso)
                 {
-                    <AuthorizeView Policy="Tratamientos.Editar">
-                        <Authorized>
-                            <button type="button" class="btn-primary" disabled="@guardandoAccion"
-                                    @onclick="MarcarCompletadoDetalleAsync">
-                                Marcar completado
-                            </button>
-                        </Authorized>
-                    </AuthorizeView>
 
                     @if (detalle.CantidadPagos == 0)
                     {

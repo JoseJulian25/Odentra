@@ -93,6 +93,10 @@ public sealed class HistoriaClinicaRepository(ApplicationDbContext dbContext) : 
                 .ThenInclude(tratamiento => tratamiento.Tratamiento)
             .Include(consultation => consultation.TratamientosRealizados)
                 .ThenInclude(tratamiento => tratamiento.PiezaDental)
+            // Plan estructurado de la consulta: la pantalla lo usa para saber si ya existe una
+            // decisión de tratamiento y no exigir el texto libre al cerrar la consulta.
+            .Include(consultation => consultation.PlanesTratamiento)
+                .ThenInclude(plan => plan.Items)
             .Include(consultation => consultation.HistorialOdontograma)
                 .ThenInclude(history => history.PiezaDental)
             .Include(consultation => consultation.HistorialOdontograma)
@@ -119,6 +123,35 @@ public sealed class HistoriaClinicaRepository(ApplicationDbContext dbContext) : 
     public Task<ConsultaClinica?> GetConsultaAsync(int consultaId, CancellationToken cancellationToken = default) =>
         dbContext.ConsultasClinicas
             .FirstOrDefaultAsync(consultation => consultation.Id == consultaId, cancellationToken);
+
+    /// <summary>
+    /// Comprueba si la consulta ya tiene tratamiento definido, sin cargar las colecciones
+    /// completas. Cuenta como respaldo clínico:
+    ///  - un plan estructurado no cancelado con al menos un ítem no cancelado, o
+    ///  - un tratamiento realizado no cancelado vinculado a la consulta.
+    /// Así, una consulta cuyo plan ya generó tratamientos puede cerrarse aunque el texto libre
+    /// del plan esté vacío y no se haya marcado "No requiere tratamiento".
+    /// </summary>
+    public async Task<bool> TienePlanOTratamientoAsync(
+        int consultaId,
+        CancellationToken cancellationToken = default)
+    {
+        var tienePlan = await dbContext.PlanesTratamiento.AnyAsync(
+            plan => plan.ConsultaId == consultaId
+                && plan.Estado != EstadoPlanTratamiento.Cancelado
+                && plan.Items.Any(item => item.Estado != EstadoPlanItem.Cancelado),
+            cancellationToken);
+
+        if (tienePlan)
+        {
+            return true;
+        }
+
+        return await dbContext.TratamientosRealizados.AnyAsync(
+            tratamiento => tratamiento.ConsultaId == consultaId
+                && tratamiento.Estado != EstadoTratamiento.Cancelado,
+            cancellationToken);
+    }
 
     public Task<ConsultaAdjunto?> GetAdjuntoAsync(int adjuntoId, CancellationToken cancellationToken = default) =>
         dbContext.ConsultasAdjuntos

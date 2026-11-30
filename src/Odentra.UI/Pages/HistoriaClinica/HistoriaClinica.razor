@@ -174,7 +174,7 @@
                     role="tab"
                     aria-selected="@(tabActiva == "consultas")"
                     class="tab @(tabActiva == "consultas" ? "is-active" : "")"
-                    @onclick='() => tabActiva = "consultas"'>
+                    @onclick="AbrirPestanaConsultas">
                 Consultas
             </button>
         </div>
@@ -521,7 +521,7 @@
                                     </div>
                                     <div>
                                         <dt>Plan de tratamiento</dt>
-                                        <dd>@(consulta.NoRequiereTratamiento ? "No requiere tratamiento" : Mostrar(consulta.PlanTratamiento))</dd>
+                                        <dd>@PlanResumen(consulta)</dd>
                                     </div>
                                     <div class="consultation-treatments">
                                         <dt>Tratamientos de esta consulta</dt>
@@ -664,7 +664,7 @@
                                     @* Acciones de una consulta que sigue abierta (una cerrada ya es de
                                        solo lectura):
                                         - "Completar consulta" → permiso HistoriaClinica.Editar (modificar
-                                          información clínica: aquí se termina el diagnóstico y el plan).
+                                          información clínica: aquí se completa el diagnóstico y el plan).
                                         - "Cerrar consulta"    → permiso HistoriaClinica.Crear (es parte del
                                           registro de la consulta). *@
                                     @if (consulta.Estado == EstadoConsulta.Abierta && (canEdit || canCreateConsulta))
@@ -1081,8 +1081,7 @@
                 return;
             }
 
-            // Paso 2: dejar abierta la primera consulta (la más reciente) para que no salga
-            // todo cerrado al entrar; las demás quedan plegadas.
+            // Paso 2: dejar todas las consultas plegadas al cargar la historia.
             consultasAbiertas.Clear();
             completarConsultaRefs.Clear();
             foreach (var consulta in model.Consultas)
@@ -1090,10 +1089,6 @@
                 completarConsultaRefs[consulta.Id] = default;
             }
 
-            if (model.Consultas.Count > 0)
-            {
-                consultasAbiertas.Add(model.Consultas[0].Id);
-            }
             if (consultaIdToKeepOpen.HasValue &&
                 model.Consultas.Any(consulta => consulta.Id == consultaIdToKeepOpen.Value))
             {
@@ -1367,27 +1362,38 @@
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(consulta.Diagnostico))
+        // El diagnóstico es opcional; solo se exige una decisión de tratamiento.
+        // El plan estructurado y los tratamientos realizados ya cuentan como decisión clínica:
+        // no se obliga a repetir el plan en texto libre ni a marcar "No requiere tratamiento".
+        // Si los datos locales todavía no reflejan el plan (por ejemplo, porque se creó o se
+        // ejecutó en el panel sin recargar la historia), se refresca antes de bloquear.
+        if (!TieneDecisionTratamiento(consulta))
+        {
+            await LoadAsync(consultaId);
+            consulta = model?.Consultas.FirstOrDefault(item => item.Id == consultaId);
+            if (consulta is null)
+            {
+                return;
+            }
+        }
+
+        if (!TieneDecisionTratamiento(consulta))
         {
             consultasAbiertas.Add(consultaId);
-            errorMessage = "Completa el diagnóstico antes de cerrar la consulta.";
+            const string mensaje = "No puedes cerrar esta consulta todavía. Agrega un plan de tratamiento, registra un tratamiento o marca «No requiere tratamiento».";
+            errorMessage = mensaje;
             tabActiva = "consultas";
+            await JS.InvokeVoidAsync("alert", mensaje);
             await EnfocarCompletarConsultaAsync(consultaId);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(consulta.PlanTratamiento) && !consulta.NoRequiereTratamiento)
-        {
-            consultasAbiertas.Add(consultaId);
-            errorMessage = "Indica un plan de tratamiento o marca 'No requiere tratamiento' antes de cerrar.";
-            tabActiva = "consultas";
-            await EnfocarCompletarConsultaAsync(consultaId);
-            return;
-        }
-
+        var diagnostico = string.IsNullOrWhiteSpace(consulta.Diagnostico)
+            ? "Sin diagnóstico registrado"
+            : consulta.Diagnostico;
         var confirmado = await JS.InvokeAsync<bool>(
             "confirm",
-            $"Se cerrará la consulta.\nDiagnóstico: {consulta.Diagnostico}\nPlan: {(consulta.NoRequiereTratamiento ? "No requiere tratamiento" : consulta.PlanTratamiento)}\n\n¿Deseas continuar?");
+            $"Se cerrará la consulta.\nDiagnóstico: {diagnostico}\nPlan: {PlanResumen(consulta)}\n\n¿Deseas continuar?");
         if (!confirmado)
         {
             return;
@@ -1652,8 +1658,6 @@
         }
 
         tabActiva = "consultas";
-        consultasAbiertas.Clear();
-        consultasAbiertas.Add(consultaId);
     }
 
     // =========================================================================================
@@ -1674,10 +1678,58 @@
         }
     }
 
+    private void AbrirPestanaConsultas()
+    {
+        consultasAbiertas.Clear();
+        tabActiva = "consultas";
+    }
+
     /// <summary>
     /// Muestra el texto recibido o "—" cuando el dato viene vacío, para no dejar espacios en blanco.
     /// </summary>
     private static string Mostrar(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+
+    /// <summary>
+    /// ¿La consulta ya tiene una decisión de tratamiento? Vale el plan escrito, la marca de
+    /// "no requiere", un plan estructurado con ítems vigentes o un tratamiento ya realizado.
+    /// </summary>
+    private static bool TieneDecisionTratamiento(ConsultaClinicaItemDto consulta) =>
+        consulta.NoRequiereTratamiento
+        || !string.IsNullOrWhiteSpace(consulta.PlanTratamiento)
+        || consulta.TienePlanTratamiento
+        || consulta.Tratamientos.Any(tratamiento => tratamiento.Estado != EstadoTratamiento.Cancelado);
+
+    /// <summary>
+    /// Texto que se muestra en "Plan de tratamiento": prioriza lo escrito, luego el plan
+    /// estructurado y, por último, los tratamientos ya registrados en la consulta.
+    /// </summary>
+    private static string PlanResumen(ConsultaClinicaItemDto consulta)
+    {
+        if (consulta.NoRequiereTratamiento)
+        {
+            return "No requiere tratamiento";
+        }
+
+        if (!string.IsNullOrWhiteSpace(consulta.PlanTratamiento))
+        {
+            return consulta.PlanTratamiento;
+        }
+
+        if (consulta.TienePlanTratamiento)
+        {
+            return "Plan estructurado con tratamientos registrados";
+        }
+
+        var realizados = consulta.Tratamientos.Count(tratamiento => tratamiento.Estado != EstadoTratamiento.Cancelado);
+        if (realizados > 0)
+        {
+            return realizados == 1
+                ? "1 tratamiento registrado"
+                : $"{realizados} tratamientos registrados";
+        }
+
+        return "—";
+    }
 
     /// <summary>
     /// Indica si un texto es del tipo "no refiere ..." (por ejemplo "No refiere alergias").

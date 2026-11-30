@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Odentra.Data.Entities;
 
 namespace Odentra.Services.Tratamientos.DTOs;
 
@@ -40,12 +39,6 @@ public sealed class TratamientoRealizadoFormDto
     /// </summary>
     [Range(typeof(decimal), "0.01", "9999999.99", ErrorMessage = "El precio debe ser mayor que 0.")]
     public decimal Precio { get; set; }
-
-    /// <summary>
-    /// Estado clínico del registro. En el alta el servicio fuerza <see cref="EstadoTratamiento.EnProceso"/>;
-    /// en la edición el estado no se modifica desde el formulario.
-    /// </summary>
-    public EstadoTratamiento Estado { get; set; } = EstadoTratamiento.EnProceso;
 
     /// <summary>Notas clínicas opcionales (máximo 1000 caracteres).</summary>
     [StringLength(1000, ErrorMessage = "Las observaciones no pueden superar los 1000 caracteres.")]

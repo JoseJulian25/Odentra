@@ -15,24 +15,43 @@ public static class IdentitySeeder
     {
         var roleManager = services.GetRequiredService<RoleManager<Rol>>();
         var userManager = services.GetRequiredService<UserManager<Usuario>>();
+        var dbContext = services.GetRequiredService<ApplicationDbContext>();
 
         var createdRoles = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var roleName in new[] { RolesOdentra.Administrador, RolesOdentra.Recepcionista, RolesOdentra.Odontologo })
+        foreach (var (roleName, description) in new[]
         {
-            if (!await roleManager.RoleExistsAsync(roleName))
+            (RolesOdentra.Administrador, "Acceso completo a la configuración, administración y operación de la clínica."),
+            (RolesOdentra.Recepcionista, "Gestión administrativa de pacientes, agenda de citas, cobros y consulta general."),
+            (RolesOdentra.Odontologo, "Atención clínica, historias, consultas, planes de tratamiento y odontograma.")
+        })
+        {
+            var existingRole = await roleManager.FindByNameAsync(roleName);
+            if (existingRole is null)
             {
-                var result = await roleManager.CreateAsync(new Rol { Name = roleName, Estado = EstadoRegistro.Activo });
+                var result = await roleManager.CreateAsync(new Rol
+                {
+                    Name = roleName,
+                    Descripcion = description,
+                    Estado = EstadoRegistro.Activo
+                });
                 EnsureSucceeded(result, $"crear el rol {roleName}");
                 createdRoles.Add(roleName);
             }
+            else if (string.IsNullOrWhiteSpace(existingRole.Descripcion))
+            {
+                existingRole.Descripcion = description;
+                await roleManager.UpdateAsync(existingRole);
+            }
         }
 
-        var permissions = new Dictionary<string, Permiso>();
+        var existingPermissions = await dbContext.Permisos
+            .ToDictionaryAsync(item => item.Nombre, StringComparer.Ordinal);
+        var permissions = new Dictionary<string, Permiso>(StringComparer.Ordinal);
+        var newlyAddedPermissions = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var definition in PermissionCatalog.All)
         {
-            var permission = await services.GetRequiredService<ApplicationDbContext>().Permisos
-                .SingleOrDefaultAsync(item => item.Nombre == definition.Nombre);
-            if (permission is null)
+            if (!existingPermissions.TryGetValue(definition.Nombre, out var permission))
             {
                 permission = new Permiso
                 {
@@ -40,33 +59,63 @@ public static class IdentitySeeder
                     Modulo = definition.Modulo,
                     Descripcion = definition.Descripcion
                 };
-                services.GetRequiredService<ApplicationDbContext>().Permisos.Add(permission);
+                dbContext.Permisos.Add(permission);
+                newlyAddedPermissions.Add(definition.Nombre);
+            }
+            else if (permission.Modulo != definition.Modulo || permission.Descripcion != definition.Descripcion)
+            {
+                permission.Modulo = definition.Modulo;
+                permission.Descripcion = definition.Descripcion;
             }
 
-            permissions[permission.Nombre] = permission;
+            permissions[definition.Nombre] = permission;
         }
 
-        await services.GetRequiredService<ApplicationDbContext>().SaveChangesAsync();
+        await dbContext.SaveChangesAsync();
 
-        // Los permisos por defecto solo se asignan cuando el rol se acaba de crear.
-        // Si el rol ya existia se respeta lo configurado en "Roles y permisos"; de lo
-        // contrario cada arranque reviviria los permisos que el administrador quito.
+        // Para roles nuevos se asignan todos sus permisos por defecto.
+        // Para roles existentes se respeta la configuracion guardada por el administrador,
+        // agregando unicamente permisos recien incorporados al catalogo (y manteniendo al
+        // Administrador siempre sincronizado con el catalogo completo).
         foreach (var rolePermissions in PermissionCatalog.DefaultRolePermissions)
         {
-            if (!createdRoles.Contains(rolePermissions.Key)) continue;
-
             var role = await roleManager.FindByNameAsync(rolePermissions.Key);
             if (role is null) continue;
 
-            var dbContext = services.GetRequiredService<ApplicationDbContext>();
-            dbContext.RolesPermisos.AddRange(rolePermissions.Value
-                .Select(permission => new RolPermiso
+            var isNewRole = createdRoles.Contains(rolePermissions.Key);
+            var isAdmin = string.Equals(rolePermissions.Key, RolesOdentra.Administrador, StringComparison.Ordinal);
+
+            if (!isNewRole && !isAdmin && newlyAddedPermissions.Count == 0)
+            {
+                continue;
+            }
+
+            var currentPermissionIds = await dbContext.RolesPermisos
+                .Where(item => item.RolId == role.Id)
+                .Select(item => item.PermisoId)
+                .ToHashSetAsync();
+
+            var targetNames = isNewRole || isAdmin
+                ? rolePermissions.Value
+                : rolePermissions.Value.Where(newlyAddedPermissions.Contains);
+
+            var toAdd = targetNames
+                .Where(permissions.ContainsKey)
+                .Select(name => permissions[name].Id)
+                .Where(id => !currentPermissionIds.Contains(id))
+                .Distinct()
+                .Select(id => new RolPermiso
                 {
                     RolId = role.Id,
-                    PermisoId = permissions[permission].Id
-                }));
+                    PermisoId = id
+                })
+                .ToList();
 
-            await dbContext.SaveChangesAsync();
+            if (toAdd.Count > 0)
+            {
+                await dbContext.RolesPermisos.AddRangeAsync(toAdd);
+                await dbContext.SaveChangesAsync();
+            }
         }
 
         var email = configuration["Authentication:AdminEmail"] ?? "admin@odentra.com";

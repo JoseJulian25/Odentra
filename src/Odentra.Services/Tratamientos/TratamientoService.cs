@@ -291,7 +291,6 @@ public sealed class TratamientoService(
             ConsultaId = realizado.ConsultaId,
             Fecha = realizado.Fecha.ToLocalTime().Date,
             Precio = realizado.Precio,
-            Estado = realizado.Estado,
             Observaciones = realizado.Observaciones,
             TienePagos = realizado.Pagos.Count > 0
         };

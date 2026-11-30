@@ -309,6 +309,8 @@ public sealed class PlanTratamientoService(
         }
 
         item.Estado = EstadoPlanItem.Completado;
+        // Solo se completa clínicamente. Los pagos y su estado financiero son independientes:
+        // este método no crea, modifica ni marca pagos como completados.
         item.TratamientoRealizado.Estado = EstadoTratamiento.Completado;
         plan.FechaModificacion = DateTime.UtcNow;
         MarcarPlanCompletadoSiCorresponde(plan);

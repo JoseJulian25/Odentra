@@ -178,7 +178,11 @@ public sealed class HistoriaClinicaService(
                             attachment.TamanoBytes,
                             attachment.Fecha,
                             attachment.Usuario.Nombre))
-                        .ToList()))
+                        .ToList(),
+                    // Un plan cancelado o sin ítems vigentes no cuenta como decisión clínica.
+                    consulta.PlanesTratamiento.Any(plan =>
+                        plan.Estado != EstadoPlanTratamiento.Cancelado
+                        && plan.Items.Any(item => item.Estado != EstadoPlanItem.Cancelado))))
                 .ToList()
         };
     }
@@ -529,17 +533,20 @@ public sealed class HistoriaClinicaService(
             throw new InvalidOperationException("Una consulta cancelada no se puede cerrar.");
         }
 
-        // Paso 4: no se cierra una consulta vacía. Debe tener diagnóstico y, o bien un plan de
-        // tratamiento, o la decisión explícita de que el paciente no requiere tratamiento.
-        if (string.IsNullOrWhiteSpace(consulta.Diagnostico))
-        {
-            throw new InvalidOperationException("No se puede cerrar una consulta sin diagnóstico.");
-        }
+        // Paso 4: no se cierra una consulta sin una decisión de tratamiento: plan escrito,
+        // decisión explícita de no tratar, plan estructurado con ítems vigentes o tratamientos
+        // ya realizados desde la propia consulta. El diagnóstico es opcional.
+        //
+        // El plan estructurado y los tratamientos realizados ya son parte de la consulta: si
+        // existen, no se exige volver a escribir el plan en texto libre ni marcar "No requiere".
+        var tienePlanOTratamiento = await repository.TienePlanOTratamientoAsync(consultaId, cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(consulta.PlanTratamiento) && !consulta.NoRequiereTratamiento)
+        if (string.IsNullOrWhiteSpace(consulta.PlanTratamiento)
+            && !consulta.NoRequiereTratamiento
+            && !tienePlanOTratamiento)
         {
             throw new InvalidOperationException(
-                "Indica un plan de tratamiento o marca 'No requiere tratamiento' antes de cerrar.");
+                "Indica un plan de tratamiento, agrega tratamientos al plan o marca 'No requiere tratamiento' antes de cerrar.");
         }
 
         // Paso 5: cambiar el estado y guardar.
@@ -901,21 +908,16 @@ public sealed class HistoriaClinicaService(
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
-    /// Revisa lo esencial de una consulta antes de guardarla: que tenga motivo y diagnóstico,
-    /// y que la fecha no sea futura (una consulta registra una atención que ya ocurrió).
-    /// Se valida aquí, y no solo en el formulario, porque las reglas de negocio deben vivir
-    /// fuera de la interfaz.
+    /// Revisa lo esencial de una consulta antes de guardarla: que tenga motivo y que la fecha
+    /// no sea futura (una consulta registra una atención que ya ocurrió). El diagnóstico es
+    /// opcional. Se valida aquí, y no solo en el formulario, porque las reglas de negocio deben
+    /// vivir fuera de la interfaz.
     /// </summary>
     private static void ValidarConsulta(ConsultaClinicaFormDto model)
     {
         if (string.IsNullOrWhiteSpace(model.Motivo))
         {
             throw new InvalidOperationException("El motivo de la consulta es obligatorio.");
-        }
-
-        if (string.IsNullOrWhiteSpace(model.Diagnostico))
-        {
-            throw new InvalidOperationException("El diagnóstico de la consulta es obligatorio.");
         }
 
         if (model.Fecha.Date > DateTime.Today)
