@@ -50,7 +50,7 @@ public sealed class PagoService(
     {
         // Paso 1: traer TODOS los tratamientos (con sus pagos incluidos) desde el repositorio.
         // El "null" significa "sin filtro de búsqueda".
-        var tratamientos = await repository.GetTratamientosAsync(null, cancellationToken);
+        var tratamientos = await repository.GetTratamientosAsync(null, null, null, cancellationToken);
 
         // Paso 2: hacer las cuentas sobre esa lista.
         var totalFacturado = tratamientos.Sum(treatment => treatment.Precio);          // lo que cuesta todo
@@ -160,16 +160,19 @@ public sealed class PagoService(
 
     /// <summary>
     /// Lista de tratamientos que pueden generar pagos, filtrando por texto (nombre del paciente
-    /// o del tratamiento) y por estado de pago. Los que tienen saldo pendiente salen primero.
+    /// o del tratamiento), por estado de pago y por rango de fechas del tratamiento. Los que
+    /// tienen saldo pendiente salen primero.
     /// </summary>
     public async Task<IReadOnlyList<TratamientoPagoListItemDto>> SearchTratamientosAsync(
         string? searchTerm,
         EstadoFinanciero? estado,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default)
     {
-        // Paso 1: traer los tratamientos que coinciden con el texto buscado (el filtro de
-        // texto lo hace el repositorio, en SQL).
-        var tratamientos = await repository.GetTratamientosAsync(searchTerm, cancellationToken);
+        // Paso 1: traer los tratamientos que coinciden con el texto buscado y el rango de
+        // fechas (esos dos filtros los hace el repositorio, en SQL).
+        var tratamientos = await repository.GetTratamientosAsync(searchTerm, desde, hasta, cancellationToken);
 
         // Paso 2: convertir cada tratamiento en una fila de la tabla.
         IEnumerable<TratamientoPagoListItemDto> filas = tratamientos.Select(ToListItem);
@@ -193,15 +196,18 @@ public sealed class PagoService(
 
     /// <summary>
     /// Últimos pagos registrados en el sistema (por defecto 10), del más reciente al más antiguo.
+    /// Si se indica un rango de fechas, solo incluye los pagos registrados dentro de ese rango.
     /// Alimenta la tabla "Historial de pagos".
     /// </summary>
     public async Task<IReadOnlyList<PagoHistorialDto>> GetHistorialAsync(
         int cantidad = 10,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default)
     {
         // Paso 1: pedir los últimos pagos (el repositorio ya los trae ordenados por fecha
-        // descendente y corta la lista en "cantidad" filas).
-        var pagos = await repository.GetHistorialAsync(cantidad, cancellationToken);
+        // descendente, aplica el rango de fechas y corta la lista en "cantidad" filas).
+        var pagos = await repository.GetHistorialAsync(cantidad, desde, hasta, cancellationToken);
 
         // Paso 2: convertir cada pago a la fila que ve el usuario en la tabla.
         return pagos

@@ -16,11 +16,14 @@
 
    ¿Cómo se lee este archivo?
      - Markup: tarjetas de resumen, buscador + filtro por estado, tabla de tratamientos,
-       tabla de historial y la ventana (modal) para registrar el pago.
+       tabla de historial (con filtro por fecha de registro) y la ventana (modal) para
+       registrar el pago.
      - @code (al final):
-         LoadAsync          -> cargar resumen + lista + historial
-         OpenPayModal       -> abrir la ventana de pago sobre la fila elegida
-         RegistrarPagoAsync -> guardar el pago y refrescar la pantalla
+         LoadAsync           -> cargar resumen + tratamientos + historial
+         LoadTratamientosAsync -> recargar solo la tabla de tratamientos (texto, estado y fechas)
+         LoadHistorialAsync  -> recargar solo el historial según el rango de fechas
+         OpenPayModal        -> abrir la ventana de pago sobre la fila elegida
+         RegistrarPagoAsync  -> guardar el pago y refrescar la pantalla
    ============================================================================ *@
 
 <PageTitle>Pagos · Odentra</PageTitle>
@@ -53,9 +56,9 @@
         <div class="search-field">
             <input id="payment-search" @bind="searchTerm" @bind:event="oninput" @onkeydown="HandleSearchKeyDown" placeholder="Buscar paciente o tratamiento..." />
         </div>
-        <button class="secondary-action" @onclick="LoadAsync">Buscar</button>
+        <button class="secondary-action" @onclick="LoadTratamientosAsync">Buscar</button>
         <div class="status-field">
-            <select aria-label="Estado financiero" @bind="estadoSeleccionado" @bind:after="LoadAsync">
+            <select aria-label="Estado financiero" @bind="estadoSeleccionado" @bind:after="LoadTratamientosAsync">
                 <option value="">Todos</option>
                 <option value="Pendiente">Pendiente</option>
                 <option value="PagoParcial">Pago parcial</option>
@@ -75,7 +78,23 @@
     }
 
     <section class="table-panel">
-        <div class="table-summary">@tratamientos.Count tratamiento(s) encontrado(s)</div>
+        <div class="table-summary table-toolbar">
+            <span>@tratamientos.Count tratamiento(s) encontrado(s)</span>
+            <div class="table-filters">
+                <label class="date-field">
+                    <span>Desde</span>
+                    <input type="date" @bind="fechaDesde" @bind:after="LoadTratamientosAsync" aria-label="Fecha inicial de los tratamientos" />
+                </label>
+                <label class="date-field">
+                    <span>Hasta</span>
+                    <input type="date" @bind="fechaHasta" @bind:after="LoadTratamientosAsync" aria-label="Fecha final de los tratamientos" />
+                </label>
+                @if (HayFiltroFechas)
+                {
+                    <button type="button" class="link-action" @onclick="LimpiarFiltroFechasAsync">Limpiar</button>
+                }
+            </div>
+        </div>
         @if (loading)
         {
             <div class="table-state">Cargando pagos...</div>
@@ -154,10 +173,36 @@
     </section>
 
     <section class="table-panel">
-        <div class="table-summary">Historial de pagos recientes</div>
+        <div class="table-summary table-toolbar">
+            <span>
+                Historial de pagos recientes
+                @if (HayFiltroHistorial)
+                {
+                    <small class="table-count">· @historial.Count @(historial.Count == 1 ? "pago" : "pagos")</small>
+                }
+            </span>
+            <div class="table-filters">
+                <label class="date-field">
+                    <span>Desde</span>
+                    <input type="date" @bind="historialDesde" @bind:after="LoadHistorialAsync" aria-label="Fecha inicial del historial" />
+                </label>
+                <label class="date-field">
+                    <span>Hasta</span>
+                    <input type="date" @bind="historialHasta" @bind:after="LoadHistorialAsync" aria-label="Fecha final del historial" />
+                </label>
+                @if (HayFiltroHistorial)
+                {
+                    <button type="button" class="link-action" @onclick="LimpiarFiltroHistorialAsync">Limpiar</button>
+                }
+            </div>
+        </div>
         @if (historial.Count == 0)
         {
-            <div class="table-state">Aún no se han registrado pagos.</div>
+            <div class="table-state">
+                @(HayFiltroHistorial
+                    ? "No hay pagos registrados en ese rango de fechas."
+                    : "Aún no se han registrado pagos.")
+            </div>
         }
         else
         {
@@ -281,6 +326,16 @@
     private TratamientoPagoListItemDto? pagoSeleccionado;           // la fila sobre la que se está pagando
     private EstadoFinanciero? estadoSeleccionado;                   // filtro: Pagado / Pago parcial / Pendiente
     private string searchTerm = string.Empty;                       // lo escrito en el buscador
+    private DateTime? historialDesde;                               // filtro del historial: fecha inicial
+    private DateTime? historialHasta;                               // filtro del historial: fecha final
+    private DateTime? fechaDesde;                                   // filtro de tratamientos: fecha inicial
+    private DateTime? fechaHasta;                                   // filtro de tratamientos: fecha final
+
+    /// <summary>¿El historial está filtrado por un rango de fechas?</summary>
+    private bool HayFiltroHistorial => historialDesde.HasValue || historialHasta.HasValue;
+
+    /// <summary>¿La lista de tratamientos está filtrada por un rango de fechas?</summary>
+    private bool HayFiltroFechas => fechaDesde.HasValue || fechaHasta.HasValue;
 
     /// <summary>
     /// Permite abrir la lista ya filtrada por paciente, por ejemplo desde su ficha
@@ -314,19 +369,14 @@
         errorMessage = null;
         try
         {
-            // Paso 2: pedir los 3 bloques de información al servicio.
+            // Paso 2: las tarjetas de resumen.
             resumen = await PagoService.GetResumenAsync();
-            var filas = await PagoService.SearchTratamientosAsync(searchTerm, estadoSeleccionado);
 
-            // Paso 3: si la página se abrió desde la ficha de un paciente (?paciente=12),
-            // quedarse solo con sus tratamientos; si no, mostrar todos.
-            tratamientos = (PacienteDesdeUrl.HasValue
-                    ? filas.Where(fila => fila.PacienteId == PacienteDesdeUrl.Value)
-                    : filas)
-                .ToList();
+            // Paso 3: la lista de tratamientos (con el texto, el estado y el rango de fechas).
+            await LoadTratamientosAsync();
 
-            // Paso 4: los últimos 10 pagos para la tabla de historial.
-            historial = (await PagoService.GetHistorialAsync(10)).ToList();
+            // Paso 4: el historial de pagos (últimos 10, o el rango de fechas elegido).
+            await LoadHistorialAsync();
         }
         catch (Exception)
         {
@@ -340,10 +390,77 @@
     }
 
     /// <summary>
+    /// Carga la tabla de tratamientos aplicando el texto buscado, el estado de pago y el rango
+    /// de fechas. Si la página se abrió desde la ficha de un paciente (?paciente=12), deja
+    /// únicamente los tratamientos de ese paciente.
+    /// </summary>
+    private async Task LoadTratamientosAsync()
+    {
+        try
+        {
+            var filas = await PagoService.SearchTratamientosAsync(
+                searchTerm,
+                estadoSeleccionado,
+                ToDateOnly(fechaDesde),
+                ToDateOnly(fechaHasta));
+
+            tratamientos = (PacienteDesdeUrl.HasValue
+                    ? filas.Where(fila => fila.PacienteId == PacienteDesdeUrl.Value)
+                    : filas)
+                .ToList();
+        }
+        catch (Exception)
+        {
+            errorMessage = "No fue posible cargar la lista de tratamientos.";
+        }
+    }
+
+    /// <summary>Quita el filtro de fechas de los tratamientos y vuelve a mostrar todos.</summary>
+    private async Task LimpiarFiltroFechasAsync()
+    {
+        fechaDesde = null;
+        fechaHasta = null;
+        await LoadTratamientosAsync();
+    }
+
+    /// <summary>
+    /// Carga la tabla de historial aplicando el rango de fechas elegido. Sin filtro muestra
+    /// los últimos 10 pagos; con filtro muestra hasta 50 pagos dentro del rango.
+    /// </summary>
+    private async Task LoadHistorialAsync()
+    {
+        try
+        {
+            var cantidad = HayFiltroHistorial ? 50 : 10;
+            historial = (await PagoService.GetHistorialAsync(
+                    cantidad,
+                    ToDateOnly(historialDesde),
+                    ToDateOnly(historialHasta)))
+                .ToList();
+        }
+        catch (Exception)
+        {
+            errorMessage = "No fue posible cargar el historial de pagos.";
+        }
+    }
+
+    /// <summary>Quita el filtro de fechas del historial y vuelve a los últimos 10 pagos.</summary>
+    private async Task LimpiarFiltroHistorialAsync()
+    {
+        historialDesde = null;
+        historialHasta = null;
+        await LoadHistorialAsync();
+    }
+
+    /// <summary>Convierte una fecha del formulario al tipo que usa el servicio (o null).</summary>
+    private static DateOnly? ToDateOnly(DateTime? fecha) =>
+        fecha.HasValue ? DateOnly.FromDateTime(fecha.Value) : null;
+
+    /// <summary>
     /// Permite ejecutar la búsqueda con la tecla Enter, además de con el botón "Buscar".
     /// </summary>
     private Task HandleSearchKeyDown(KeyboardEventArgs args) =>
-        args.Key == "Enter" ? LoadAsync() : Task.CompletedTask;
+        args.Key == "Enter" ? LoadTratamientosAsync() : Task.CompletedTask;
 
     /// <summary>
     /// Abre la ventana para registrar un pago sobre el tratamiento de la fila elegida y deja

@@ -28,16 +28,25 @@ public interface IPagoService
 
     /// <summary>
     /// Tratamientos que pueden generar pagos, filtrando por texto (nombre del paciente o
-    /// del tratamiento) y por estado de pago. Primero los que tienen saldo pendiente.
+    /// del tratamiento), por estado de pago y por rango de fechas del tratamiento. Los que
+    /// tienen saldo pendiente salen primero.
     /// </summary>
     Task<IReadOnlyList<TratamientoPagoListItemDto>> SearchTratamientosAsync(
         string? searchTerm,
         EstadoFinanciero? estado,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Últimos pagos registrados, del más reciente al más antiguo.</summary>
+    /// <summary>
+    /// Últimos pagos registrados en el sistema (por defecto 10), del más reciente al más antiguo.
+    /// Si se indica un rango de fechas, solo incluye los pagos registrados dentro de ese rango.
+    /// Alimenta la tabla "Historial de pagos".
+    /// </summary>
     Task<IReadOnlyList<PagoHistorialDto>> GetHistorialAsync(
         int cantidad = 10,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

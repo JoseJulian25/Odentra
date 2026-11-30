@@ -7,10 +7,13 @@ public interface IPagoRepository
     /// <summary>
     /// Tratamientos que pueden generar pagos (solo los que tienen precio), con su paciente,
     /// su tratamiento y sus pagos ya cargados. Si recibe texto, busca por nombre del paciente
-    /// o por nombre del tratamiento.
+    /// o por nombre del tratamiento. Si recibe un rango de fechas, solo incluye los
+    /// tratamientos realizados dentro de ese rango.
     /// </summary>
     Task<IReadOnlyList<TratamientoRealizado>> GetTratamientosAsync(
         string? searchTerm = null,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Un tratamiento para registrarle un pago (rastreando los cambios).</summary>
@@ -34,9 +37,14 @@ public interface IPagoRepository
         int pacienteId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Últimos pagos registrados, del más reciente al más antiguo.</summary>
+    /// <summary>
+    /// Últimos pagos registrados, del más reciente al más antiguo. Si se indica un rango de
+    /// fechas, solo devuelve los pagos registrados dentro de ese rango.
+    /// </summary>
     Task<IReadOnlyList<Pago>> GetHistorialAsync(
         int cantidad,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Prepara un pago nuevo para insertarlo en la base de datos.</summary>

@@ -11,6 +11,16 @@ public interface ICitaRepository
         EstadoCita? estado = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Citas dentro de un rango de fechas, ordenadas de la más cercana a la más lejana.
+    /// No incluye canceladas ni inasistencias. Se usa en el panel "Próximas citas" del Inicio.
+    /// </summary>
+    Task<IReadOnlyList<Cita>> GetProximasAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        int limite = 6,
+        CancellationToken cancellationToken = default);
+
     Task<Cita?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<bool> HasOverlappingAsync(
         int odontologoId,

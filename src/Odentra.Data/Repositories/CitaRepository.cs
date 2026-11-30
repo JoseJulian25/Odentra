@@ -35,6 +35,26 @@ public sealed class CitaRepository(ApplicationDbContext dbContext) : ICitaReposi
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Cita>> GetProximasAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        int limite = 6,
+        CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Citas
+            .Include(c => c.Paciente)
+            .Include(c => c.Odontologo)
+            .AsNoTracking()
+            .Where(c => c.Fecha >= desde &&
+                        c.Fecha <= hasta &&
+                        c.Estado != EstadoCita.Cancelada &&
+                        c.Estado != EstadoCita.NoAsistio)
+            .OrderBy(c => c.Fecha)
+            .ThenBy(c => c.HoraInicio)
+            .Take(limite)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Cita?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         return await dbContext.Citas

@@ -7,8 +7,6 @@
 @using Odentra.Services.Pacientes.DTOs
 @using Odentra.Services.Odontologos
 @using Odentra.Services.Odontologos.DTOs
-@using Odentra.Services.Auditoria
-@using Odentra.Services.Auditoria.DTOs
 @using Odentra.Services.Pagos
 @using Odentra.Services.Pagos.DTOs
 @using Odentra.Services.Pendientes
@@ -16,7 +14,6 @@
 @inject ICitaService CitaService
 @inject IPacienteService PacienteService
 @inject IOdontologoService OdontologoService
-@inject IAuditoriaService AuditoriaService
 @inject IPagoService PagoService
 @inject IPendientesClinicosService PendientesService
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -26,17 +23,18 @@
 
    ¿Qué hace esta pantalla?
      Es el panel de bienvenida: resume en tarjetas lo que está pasando hoy (citas con sus
-     contadores, pacientes activos, odontólogos activos), muestra la actividad reciente
-     (sacada de la auditoría) y el saldo pendiente de pagos (los mismos números reales del
-     módulo de Pagos, no datos inventados).
+     contadores, pacientes activos, odontólogos activos), muestra las citas de hoy, las
+     próximas citas de los siguientes 7 días y el saldo pendiente de pagos (los mismos
+     números reales del módulo de Pagos, no datos inventados).
 
    ¿Cómo se lee este archivo?
-     - Markup: tarjetas de métricas, tabla de citas de hoy, actividad reciente y la tarjeta
-       "Pagos pendientes".
+     - Markup: tarjetas de métricas, tabla de citas de hoy, tabla de próximas citas y la
+       tarjeta "Resumen del día".
      - @code (al final):
          OnInitializedAsync     -> al abrir la página, cargar todo
-         LoadDashboardDataAsync -> 4 bloques: citas, pacientes/odontólogos, auditoría y pagos
-         Ayudantes              -> dinero, plurales, colores y símbolos de las etiquetas
+         LoadDashboardDataAsync -> 4 bloques: citas (hoy y próximas), pacientes/odontólogos,
+                                   pagos y pendientes clínicos
+         Ayudantes              -> dinero, fechas, plurales, colores y símbolos de las etiquetas
    ============================================================================ *@
 
 <PageTitle>Inicio · Odentra</PageTitle>
@@ -100,54 +98,114 @@
 
     @* --- CUADRÍCULA PRINCIPAL DEL PANEL --- *@
     <div class="dashboard-grid">
-        @* Citas del Día *@
-        <section class="dashboard-panel appointments-panel">
-            <div class="panel-heading">
-                <h2>Citas de hoy</h2>
-                <a href="/cita">Ver todas</a>
-            </div>
+        <div class="dashboard-main-column">
+            @* Citas del Día *@
+            <section class="dashboard-panel appointments-panel">
+                <div class="panel-heading">
+                    <h2>Citas de hoy</h2>
+                    <a href="/cita">Ver todas</a>
+                </div>
 
-            <div class="table-scroll" style="max-height: 250px; overflow-y: auto;">
                 @if (loading)
                 {
-                    <div style="padding: 20px; text-align: center;">Cargando citas de hoy...</div>
+                    <div class="panel-loading">Cargando citas de hoy...</div>
                 }
                 else if (!citasHoy.Any())
                 {
-                    <div style="padding: 20px; text-align: center; color: #64748b;">No hay citas agendadas para el día de hoy.</div>
+                    <div class="panel-empty">
+                        <span class="panel-empty-icon" aria-hidden="true">🗓️</span>
+                        <strong>No hay citas agendadas para hoy</strong>
+                        <span>Agenda una cita y aparecerá en este panel.</span>
+                        <a class="panel-empty-action" href="/cita/nuevo">+ Agendar cita</a>
+                    </div>
                 }
                 else
                 {
-                    <table class="data-table">
-                        <thead style="position: sticky; top: 0; background-color: #ffffff; z-index: 2;">
-                            <tr>
-                                <th>Hora</th>
-                                <th>Paciente</th>
-                                <th>Odontólogo</th>
-                                <th>Motivo</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var cita in citasHoy)
-                            {
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
                                 <tr>
-                                    <td class="mono">@cita.HoraInicio.ToString("HH:mm")</td>
-                                    <td><strong>@cita.PacienteNombre</strong></td>
-                                    <td>@cita.OdontologoNombre</td>
-                                    <td>@(cita.Motivo ?? "-")</td>
-                                    <td>
-                                        <span class="status @GetEstadoClassDashboard(cita.Estado)">
-                                            @GetEstadoTextoDashboard(cita.Estado)
-                                        </span>
-                                    </td>
+                                    <th>Hora</th>
+                                    <th>Paciente</th>
+                                    <th>Odontólogo</th>
+                                    <th>Motivo</th>
+                                    <th>Estado</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var cita in citasHoy)
+                                {
+                                    <tr>
+                                        <td class="mono">@cita.HoraInicio.ToString("HH:mm")</td>
+                                        <td><strong>@cita.PacienteNombre</strong></td>
+                                        <td>@cita.OdontologoNombre</td>
+                                        <td>@(cita.Motivo ?? "-")</td>
+                                        <td>
+                                            <span class="status @GetEstadoClassDashboard(cita.Estado)">
+                                                @GetEstadoTextoDashboard(cita.Estado)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                 }
-            </div>
-        </section>
+            </section>
+
+            @* Próximas citas: los siguientes 7 días (sin contar hoy) *@
+            <section class="dashboard-panel upcoming-panel">
+                <div class="panel-heading">
+                    <h2>Próximas citas</h2>
+                    <a href="/cita">Ver todas</a>
+                </div>
+
+                @if (loading)
+                {
+                    <div class="panel-loading">Cargando próximas citas...</div>
+                }
+                else if (!proximasCitas.Any())
+                {
+                    <div class="panel-empty compact">
+                        <span class="panel-empty-icon" aria-hidden="true">📅</span>
+                        <strong>Sin citas en los próximos 7 días</strong>
+                        <span>Las citas agendadas para esta semana aparecerán aquí.</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Hora</th>
+                                    <th>Paciente</th>
+                                    <th>Odontólogo</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var cita in proximasCitas)
+                                {
+                                    <tr>
+                                        <td class="mono">@FormatFechaProxima(cita.Fecha)</td>
+                                        <td class="mono">@cita.HoraInicio.ToString("HH:mm")</td>
+                                        <td><strong>@cita.PacienteNombre</strong></td>
+                                        <td>@cita.OdontologoNombre</td>
+                                        <td>
+                                            <span class="status @GetEstadoClassDashboard(cita.Estado)">
+                                                @GetEstadoTextoDashboard(cita.Estado)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
 
         @* Resumen del Día *@
         <section class="dashboard-panel day-summary">
@@ -156,8 +214,6 @@
             </div>
 
             <div class="summary-list">
-                <div>
-                </div>
                 <div>
                     <span><i class="dot blue"></i>Programadas</span>
                     <strong>@citasProgramadas</strong>
@@ -178,8 +234,6 @@
                     <span><i class="dot gray"></i>No asistio</span>
                     <strong>@citasNoAsistio</strong>
                 </div>
-                <div>
-                </div>
             </div>
 
             <div class="summary-total">
@@ -197,7 +251,7 @@
 
     // ===== Datos que se pintan en la pantalla =====
     private List<CitaListItemDto> citasHoy = [];                    // citas de hoy, ordenadas por hora
-    private List<ActividadRecienteDto> actividadesRecientes = [];   // últimos movimientos (auditoría)
+    private List<CitaListItemDto> proximasCitas = [];               // citas de los próximos 7 días (sin hoy)
     private PagosResumenDto resumen = new(0, 0, 0, 0);              // números de la tarjeta "Pagos pendientes"
     private bool loading = true;                                    // ¿la página sigue cargando?
 
@@ -221,8 +275,8 @@
     }
 
     /// <summary>
-    /// Carga todo lo que muestra el panel de inicio: las citas de hoy con sus contadores,
-    /// los pacientes y odontólogos activos, la actividad reciente y el resumen de pagos
+    /// Carga todo lo que muestra el panel de inicio: las citas de hoy con sus contadores, las
+    /// próximas citas de la semana, los pacientes y odontólogos activos y el resumen de pagos
     /// (los mismos números reales del módulo de Pagos, sin datos inventados).
     /// </summary>
     private async Task LoadDashboardDataAsync()
@@ -243,7 +297,10 @@
             citasCanceladas = citasHoy.Count(c => c.Estado == EstadoCita.Cancelada);
             citasNoAsistio = citasHoy.Count(c => c.Estado == EstadoCita.NoAsistio);
 
-            // 2. CARGAR PACIENTES Y ODONTÓLOGOS
+            // 2. CARGAR PRÓXIMAS CITAS (los siguientes 7 días, sin contar hoy)
+            proximasCitas = (await CitaService.GetProximasAsync(hoy.AddDays(1), hoy.AddDays(7), 6)).ToList();
+
+            // 3. CARGAR PACIENTES Y ODONTÓLOGOS
             var pacientes = (await PacienteService.SearchAsync(null, null)).ToList();
             var odontologos = (await OdontologoService.SearchAsync(null, null)).ToList();
 
@@ -252,9 +309,6 @@
 
             var haceSieteDias = DateTime.Now.AddDays(-7);
             pacientesNuevosSemana = pacientes.Count(p => p.FechaRegistro >= haceSieteDias);
-
-            // 3. ACTIVIDAD RECIENTE (registros reales de auditoría)
-            actividadesRecientes = (await AuditoriaService.GetRecientesAsync(100)).ToList();
 
             // 4. SALDO PENDIENTE (misma fuente que el módulo de Pagos, sin datos ficticios)
             resumen = await PagoService.GetResumenAsync();
@@ -299,33 +353,14 @@
     private static string FormatTratamientos(int cantidad) =>
         cantidad == 1 ? "1 tratamiento" : $"{cantidad} tratamientos";
 
-    private static string GetActividadClase(ActividadRecienteDto actividad) => actividad.Accion switch
+    /// <summary>
+    /// Escribe la fecha de una próxima cita de forma corta: "Mañana" o "lun 1 dic".
+    /// Se usa en la columna "Fecha" del panel de próximas citas.
+    /// </summary>
+    private static string FormatFechaProxima(DateOnly fecha)
     {
-        "Activó" => "success",
-        "Desactivó" => "danger",
-        "Modificó" => "warning",
-        _ => "info"
-    };
-
-    private static string GetActividadSimbolo(ActividadRecienteDto actividad) => actividad.Accion switch
-    {
-        "Agregó" or "Creó" or "Agendó" => "+",
-        "Modificó" => "✏️",
-        "Cambió" => "✓",
-        "Desactivó" => "✕",
-        "Activó" => "✓",
-        "Restableció" => "🔑",
-        _ => "•"
-    };
-
-    private static string ObtenerTiempoRelativo(DateTime fecha)
-    {
-        var diferencia = DateTime.UtcNow - fecha;
-        if (diferencia.TotalSeconds < 60) return "hace un momento";
-        if (diferencia.TotalMinutes < 60) return $"hace {(int)diferencia.TotalMinutes} min";
-        if (diferencia.TotalHours < 24) return $"hace {(int)diferencia.TotalHours} hr";
-        if (diferencia.TotalDays < 30) return $"hace {(int)diferencia.TotalDays} días";
-        return fecha.ToString("dd/MM/yyyy");
+        var manana = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
+        return fecha == manana ? "Mañana" : fecha.ToString("ddd d MMM", Cultura);
     }
 
     private string GetEstadoClassDashboard(EstadoCita estado) => estado switch
@@ -334,6 +369,7 @@
         EstadoCita.Confirmada => "confirmed",
         EstadoCita.Atendida => "attended",
         EstadoCita.Cancelada => "cancelled",
+        EstadoCita.NoAsistio => "no-show",
         _ => ""
     };
 

@@ -36,10 +36,13 @@ public sealed class PagoRepository(ApplicationDbContext dbContext) : IPagoReposi
     /// <summary>
     /// Trae los tratamientos que pueden generar pagos (solo los que tienen precio), con su
     /// paciente, su tratamiento y sus pagos ya cargados. Si recibe un texto, busca por nombre
-    /// del paciente o por nombre del tratamiento.
+    /// del paciente o por nombre del tratamiento. Si recibe un rango de fechas, solo incluye
+    /// los tratamientos realizados dentro de ese rango.
     /// </summary>
     public async Task<IReadOnlyList<TratamientoRealizado>> GetTratamientosAsync(
         string? searchTerm = null,
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
         CancellationToken cancellationToken = default)
     {
         // Paso 1: armar la consulta.
@@ -62,6 +65,20 @@ public sealed class PagoRepository(ApplicationDbContext dbContext) : IPagoReposi
                 treatment.Paciente.Nombres.Contains(term) ||
                 treatment.Paciente.Apellidos.Contains(term) ||
                 treatment.Tratamiento.Nombre.Contains(term));
+        }
+
+        // Paso 2b: filtro por fecha del tratamiento. Se compara contra el inicio del día
+        // "desde" y contra el inicio del día siguiente a "hasta", para incluir el día completo.
+        if (desde.HasValue)
+        {
+            var inicio = desde.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(treatment => treatment.Fecha >= inicio);
+        }
+
+        if (hasta.HasValue)
+        {
+            var fin = hasta.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            query = query.Where(treatment => treatment.Fecha < fin);
         }
 
         // Paso 3: ordenar por apellido y nombre del paciente, y ejecutar la consulta.
@@ -129,12 +146,16 @@ public sealed class PagoRepository(ApplicationDbContext dbContext) : IPagoReposi
 
     /// <summary>
     /// Últimos pagos registrados (con su tratamiento, paciente y usuario), del más reciente
-    /// al más antiguo.
+    /// al más antiguo. Si se indica un rango de fechas, solo trae los pagos registrados
+    /// dentro de ese rango.
     /// </summary>
     public async Task<IReadOnlyList<Pago>> GetHistorialAsync(
         int cantidad,
-        CancellationToken cancellationToken = default) =>
-        await dbContext.Pagos
+        DateOnly? desde = null,
+        DateOnly? hasta = null,
+        CancellationToken cancellationToken = default)
+    {
+        IQueryable<Pago> query = dbContext.Pagos
             .AsNoTracking()
             // De cada pago se sube hasta su tratamiento, y de ahí hasta el paciente.
             .Include(payment => payment.TratamientoRealizado)
@@ -142,12 +163,29 @@ public sealed class PagoRepository(ApplicationDbContext dbContext) : IPagoReposi
             // Y también el nombre del tratamiento realizado.
             .Include(payment => payment.TratamientoRealizado)
                 .ThenInclude(treatment => treatment.Tratamiento)
-            .Include(payment => payment.Usuario)
+            .Include(payment => payment.Usuario);
+
+        // Filtro por fecha de registro del pago. Se compara contra el inicio del día "desde"
+        // y contra el inicio del día siguiente a "hasta", para incluir el día completo.
+        if (desde.HasValue)
+        {
+            var inicio = desde.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(payment => payment.Fecha >= inicio);
+        }
+
+        if (hasta.HasValue)
+        {
+            var fin = hasta.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            query = query.Where(payment => payment.Fecha < fin);
+        }
+
+        return await query
             .OrderByDescending(payment => payment.Fecha)
             .ThenByDescending(payment => payment.Id)
             // Take(cantidad) = "los primeros N de esta lista ya ordenada" (SQL: TOP N).
             .Take(cantidad)
             .ToListAsync(cancellationToken);
+    }
 
     // =========================================================================================
     // 2) OPERACIONES DE ESCRITURA  →  guardan cambios en la base de datos

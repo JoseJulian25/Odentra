@@ -22,17 +22,18 @@ public sealed class CitaService(
     {
         var citas = await repository.SearchAsync(fecha, pacienteId, odontologoId, estado, cancellationToken);
 
-        return citas
-            .Select(cita => new CitaListItemDto(
-                cita.Id,
-                $"{cita.Paciente.Nombres} {cita.Paciente.Apellidos}",
-                $"{cita.Odontologo.Nombres} {cita.Odontologo.Apellidos}",
-                cita.Fecha,
-                cita.HoraInicio,
-                cita.HoraFin,
-                cita.Motivo,
-                cita.Estado))
-            .ToList();
+        return citas.Select(ToListItem).ToList();
+    }
+
+    public async Task<IReadOnlyList<CitaListItemDto>> GetProximasAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        int limite = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var citas = await repository.GetProximasAsync(desde, hasta, limite, cancellationToken);
+
+        return citas.Select(ToListItem).ToList();
     }
 
     public async Task<CitaDetalleDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -258,6 +259,17 @@ public sealed class CitaService(
         EstadoCita.NoAsistio => "No asistió",
         _ => estado.ToString()
     };
+
+    private static CitaListItemDto ToListItem(Cita cita) =>
+        new(
+            cita.Id,
+            $"{cita.Paciente.Nombres} {cita.Paciente.Apellidos}",
+            $"{cita.Odontologo.Nombres} {cita.Odontologo.Apellidos}",
+            cita.Fecha,
+            cita.HoraInicio,
+            cita.HoraFin,
+            cita.Motivo,
+            cita.Estado);
 
     private static CitaDetalleDto ToDetail(Cita cita) =>
         new(
