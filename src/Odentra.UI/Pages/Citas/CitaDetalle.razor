@@ -60,10 +60,10 @@
                         <button class="primary-action" @onclick="() => CambiarEstadoAsync(EstadoCita.Atendida)">Marcar como atendida</button>
                     }
                 }
-                else if (PuedeCrear)
+                @* else if (PuedeCrear)
                 {
                     <button class="primary-action" @onclick="Reprogramar">Reprogramar</button>
-                }
+                } *@
             </div>
         </div>
 
@@ -91,7 +91,7 @@
             <div class="feedback error">
                 @if (EsEstadoFinal(cita.Estado))
                 {
-                    <text>Esta cita ya no puede editarse porque se encuentra en estado final (@NombreEstado(cita.Estado)). Solo puede consultarse o reprogramarse.</text>
+                    <text>Esta cita ya no puede editarse porque se encuentra en estado final (@NombreEstado(cita.Estado)). Solo puede consultarse .</text>
                 }
                 else
                 {
@@ -102,7 +102,7 @@
         else if (EsEstadoFinal(cita.Estado))
         {
             <div class="feedback info">
-                Esta cita está cerrada (@NombreEstado(cita.Estado)). Solo puede consultarse; usa "Reprogramar" para agendar una cita nueva.
+                Esta cita está cerrada (@NombreEstado(cita.Estado)). Solo puede consultarse.
             </div>
         }
         else if (!PuedeEditarCita(cita.Estado) && !PuedeAtender)
